@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="..\ConsultaDoc.Application\ConsultaDoc.Application.csproj" />
+    <ProjectReference Include="..\ConsultaDoc.Infrastructure\ConsultaDoc.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

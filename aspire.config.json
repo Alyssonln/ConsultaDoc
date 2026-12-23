@@ -1,0 +1,5 @@
+{
+  "appHost": {
+    "path": "src/ConsultaDoc.AppHost/ConsultaDoc.AppHost.csproj"
+  }
+}

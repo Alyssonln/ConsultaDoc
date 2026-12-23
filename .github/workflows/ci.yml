@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore ConsultaDoc.slnx
+
+      - name: Build
+        run: dotnet build ConsultaDoc.slnx --no-restore --configuration Release
+
+      # Unitários e bUnit (ConsultaDoc.UnitTests) e integração com Postgres real via Testcontainers
+      # (ConsultaDoc.IntegrationTests; o Docker já vem no runner Ubuntu). Sem segredos de IA.
+      - name: Test
+        run: dotnet test --solution ConsultaDoc.slnx --no-build --configuration Release

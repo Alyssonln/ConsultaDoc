@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ConsultaDoc.Api/ConsultaDoc.Api.csproj" />
+    <Project Path="src/ConsultaDoc.AppHost/ConsultaDoc.AppHost.csproj" />
+    <Project Path="src/ConsultaDoc.Application/ConsultaDoc.Application.csproj" />
+    <Project Path="src/ConsultaDoc.Domain/ConsultaDoc.Domain.csproj" />
+    <Project Path="src/ConsultaDoc.Infrastructure/ConsultaDoc.Infrastructure.csproj" />
+    <Project Path="src/ConsultaDoc.Web/ConsultaDoc.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ConsultaDoc.IntegrationTests/ConsultaDoc.IntegrationTests.csproj" />
+    <Project Path="tests/ConsultaDoc.UnitTests/ConsultaDoc.UnitTests.csproj" />
+  </Folder>
+</Solution>

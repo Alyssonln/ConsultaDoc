@@ -1,0 +1,72 @@
+@implements IDisposable
+@inject HttpClient Http
+@inject TimeProvider Time
+@inject NavigationManager Navigation
+
+@switch (_state)
+{
+    case WakeState.Waking:
+        <div class="wake-banner" role="status">
+            <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Warning" />
+            Acordando o servidor…
+        </div>
+        break;
+    case WakeState.GaveUp:
+        <div class="wake-banner failed" role="alert">
+            O servidor não respondeu. Tente recarregar.
+            <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Error"
+                       StartIcon="@Icons.Material.Rounded.Refresh" OnClick="() => Navigation.Refresh(forceReload: true)">
+                Recarregar
+            </MudButton>
+        </div>
+        break;
+}
+
+@code {
+    private static readonly TimeSpan WakeLimit = TimeSpan.FromSeconds(90);
+    private static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(3);
+
+    private enum WakeState { Waking, Awake, GaveUp }
+
+    private readonly CancellationTokenSource _disposal = new();
+    private WakeState _state = WakeState.Waking;
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var deadline = new CancellationTokenSource(WakeLimit, Time);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token, _disposal.Token);
+        try
+        {
+            while (!await HealthRespondsAsync(stop.Token))
+                await Task.Delay(RetryInterval, Time, stop.Token);
+
+            _state = WakeState.Awake;
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancelado pelo prazo de 90 s, ou porque a página saiu (aí não há o que mostrar).
+            if (!_disposal.IsCancellationRequested)
+                _state = WakeState.GaveUp;
+        }
+    }
+
+    // Enquanto o Render acorda, /health pode recusar a conexão ou responder 502/503: tenta de novo.
+    private async Task<bool> HealthRespondsAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var response = await Http.GetAsync("health", ct);
+            return response.IsSuccessStatusCode;
+        }
+        catch (HttpRequestException)
+        {
+            return false;
+        }
+    }
+
+    public void Dispose()
+    {
+        _disposal.Cancel();
+        _disposal.Dispose();
+    }
+}

@@ -1,0 +1,22 @@
+@inherits LayoutComponentBase
+
+<MudThemeProvider Theme="_theme" />
+<MudPopoverProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="0" Class="appbar">
+        <div class="brand">
+            <MudIcon Icon="@Icons.Material.Rounded.AutoStories" Color="Color.Primary" />
+            <span>ConsultaDoc</span>
+        </div>
+    </MudAppBar>
+
+    <MudMainContent>
+        <ServerWakeBanner />
+        @Body
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private readonly MudTheme _theme = Theme.Create();
+}

@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\ConsultaDoc.Domain\ConsultaDoc.Domain.csproj" />
+  </ItemGroup>
+</Project>

@@ -8,6 +8,14 @@ Base de conhecimento pessoal: o dono alimenta a base com PDFs e qualquer visitan
 Um arquivo PDF com texto enviado à base, com seu status de processamento. O PDF original é guardado.
 _Evite_: arquivo, fonte
 
+**Status do documento**:
+A situação de um documento na base: Processando (fora da busca, com progresso), Pronto (pesquisável) ou Erro (com o motivo). Um documento Pronto vetorizado com outro modelo de embedding aparece como Precisa reprocessar.
+_Evite_: estado, situação
+
+**Reprocessar**:
+Refazer a divisão em trechos e os vetores de um documento a partir do PDF guardado, por ação do Administrador.
+_Evite_: reindexar, reimportar
+
 **Coleção** (`Collection`):
 Um agrupamento de documentos por assunto. Um documento pertence a no máximo uma coleção; excluir a coleção deixa seus documentos sem coleção.
 _Evite_: pasta, tag, categoria

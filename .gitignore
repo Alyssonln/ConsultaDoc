@@ -488,3 +488,6 @@ $RECYCLE.BIN/
 
 # Scratch local
 .scratch/
+
+# Worktrees de agentes
+.claude/worktrees/

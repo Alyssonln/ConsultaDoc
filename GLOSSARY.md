@@ -16,6 +16,10 @@ _Evite_: pasta, tag, categoria
 Um pedaço contíguo do texto de um documento, com a página de onde saiu, que é a unidade de busca.
 _Evite_: fragmento, passagem, chunk (em texto para humanos)
 
+**Sobreposição**:
+O texto repetido entre o fim de um trecho e o início do seguinte, na mesma página, para que nenhuma frase perca o contexto.
+_Evite_: overlap, janela
+
 ## Pergunta
 
 **Pergunta**:

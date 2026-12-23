@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTÓTIPO — Telas do ConsultaDoc</title>
+<!--
+  PROTÓTIPO DESCARTÁVEL — ticket "Telas da interface: base, pergunta e citação com PDF"
+  https://github.com/Alyssonln/ConsultaDoc/issues/14
+
+  Pergunta: como a interface deve ser e se comportar?
+  Plano: três variantes estruturalmente diferentes na mesma página, trocadas por ?variant=A|B|C
+  e pela barra flutuante (← →). O seletor "Cenário" força cada estado da resposta
+  (Respondida, parcial, NaoConsta, SemDocumentos, sem citação, erro no streaming).
+  Dados falsos, tudo em memória, sem backend. Não é código de produção (o produto será Blazor WASM).
+-->
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --muted:#677086; --line:#e2e5ec; --accent:#2457d6; --accent-soft:#e8eefc; --ok:#1f8a4c; --warn:#b26b00; --err:#c0392b; --hl:#fff1a8; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+  button, select, input, textarea { font:inherit; }
+  button { cursor:pointer; border:1px solid var(--line); background:#fff; border-radius:8px; padding:6px 12px; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button.link { border:none; background:none; color:var(--accent); padding:0; }
+  button.danger { color:var(--err); }
+  textarea, input[type=text], input[type=password], select { border:1px solid var(--line); border-radius:8px; padding:8px 10px; background:#fff; }
+  .muted { color:var(--muted); } .small { font-size:13px; }
+  .badge { display:inline-block; font-size:12px; padding:1px 8px; border-radius:99px; border:1px solid currentColor; }
+  .s-Pronto { color:var(--ok); } .s-Processando { color:var(--warn); } .s-Erro { color:var(--err); }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; background:currentColor; }
+  .cite { display:inline-block; min-width:20px; padding:0 5px; margin:0 1px; border-radius:6px; background:var(--accent-soft); color:var(--accent); font-size:12px; font-weight:600; vertical-align:2px; cursor:pointer; border:none; }
+  .raw-cite { color:var(--muted); font-size:12px; }
+  .answer p { margin:0 0 10px; } .answer ul { margin:0 0 10px; padding-left:22px; }
+  .notice { padding:10px 12px; border-radius:8px; font-size:14px; }
+  .notice.warn { background:#fff6e5; color:var(--warn); } .notice.err { background:#fdecea; color:var(--err); } .notice.info { background:var(--accent-soft); color:var(--accent); }
+  .footer-obs { margin-top:10px; font-size:12px; color:var(--muted); border-top:1px dashed var(--line); padding-top:6px; }
+  .caret::after { content:"▍"; animation:blink 1s steps(1) infinite; color:var(--accent); } @keyframes blink { 50% { opacity:0; } }
+  .waking { background:#fff6e5; color:var(--warn); padding:8px 16px; text-align:center; font-size:14px; }
+  .pdfpage { background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.15); padding:28px 32px; font:13px/1.6 Georgia, serif; color:#333; min-height:520px; }
+  .pdfpage h4 { margin:0 0 12px; font:600 13px system-ui; color:#555; display:flex; justify-content:space-between; }
+  .pdfpage mark { background:var(--hl); padding:2px 0; }
+  .filler { color:#bbb; }
+  dialog::backdrop { background:rgba(20,25,35,.45); }
+  /* barra do protótipo: propositalmente diferente do design avaliado */
+  #proto-bar { position:fixed; bottom:14px; left:50%; transform:translateX(-50%); z-index:999; display:flex; gap:8px; align-items:center; background:#111; color:#fff; padding:6px 10px; border-radius:99px; box-shadow:0 4px 16px rgba(0,0,0,.35); font:13px system-ui; }
+  #proto-bar button { background:#333; color:#fff; border:none; border-radius:99px; padding:4px 10px; }
+  #proto-bar select { background:#333; color:#fff; border:none; border-radius:99px; padding:4px 8px; }
+  #proto-bar .lbl { min-width:250px; text-align:center; font-weight:600; }
+  #proto-bar .sep { width:1px; height:18px; background:#555; }
+
+  /* ===== Variante A ===== */
+  .A-top { display:flex; align-items:center; gap:20px; padding:12px 24px; background:#fff; border-bottom:1px solid var(--line); }
+  .A-top .logo { font-weight:700; font-size:18px; } .A-top nav { display:flex; gap:4px; flex:1; }
+  .A-top nav button { border:none; background:none; padding:6px 12px; border-radius:8px; } .A-top nav button.on { background:var(--accent-soft); color:var(--accent); font-weight:600; }
+  .A-main { max-width:780px; margin:28px auto 90px; padding:0 16px; }
+  .A-scope { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:#fff; }
+  .seg button { border:none; border-radius:0; } .seg button.on { background:var(--accent); color:#fff; }
+  .A-ask { display:flex; gap:8px; } .A-ask textarea { flex:1; min-height:54px; resize:vertical; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; margin-top:18px; }
+  .A-cites { list-style:none; padding:0; margin:0; } .A-cites li { padding:10px 0; border-top:1px solid var(--line); display:flex; gap:10px; }
+  .A-cites .ex { font-size:13px; color:#444; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  table.docs { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  table.docs th, table.docs td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); font-size:14px; } table.docs th { background:#fafbfc; color:var(--muted); font-weight:600; }
+  .A-modal { border:none; border-radius:12px; padding:0; width:min(760px,94vw); }
+  .A-modal header { display:flex; justify-content:space-between; align-items:center; padding:12px 16px; border-bottom:1px solid var(--line); }
+  .A-modal .body { background:#e9ebef; padding:20px; max-height:72vh; overflow:auto; }
+
+  /* ===== Variante B ===== */
+  .B { display:grid; grid-template-columns:270px 1fr 440px; height:100vh; }
+  .B aside.left { background:#fff; border-right:1px solid var(--line); overflow:auto; padding:14px; }
+  .B .tree-item { display:flex; align-items:center; gap:6px; padding:5px 8px; border-radius:6px; cursor:pointer; font-size:14px; }
+  .B .tree-item:hover { background:#f1f3f7; } .B .tree-item.on { background:var(--accent-soft); color:var(--accent); font-weight:600; }
+  .B .tree-doc { padding-left:24px; } .B .tree-item .act { margin-left:auto; visibility:hidden; } .B .tree-item:hover .act { visibility:visible; }
+  .B .group { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:14px 8px 4px; }
+  .B main { display:flex; flex-direction:column; overflow:hidden; }
+  .B .center-scroll { flex:1; overflow:auto; padding:22px 26px; }
+  .B .composer { border-top:1px solid var(--line); background:#fff; padding:12px 18px 64px; }
+  .B .composer textarea { width:100%; min-height:60px; resize:none; }
+  .B aside.right { background:#e9ebef; border-left:1px solid var(--line); overflow:auto; padding:14px; }
+  .B .pdf-toolbar { display:flex; align-items:center; gap:8px; margin-bottom:10px; font-size:13px; }
+
+  /* ===== Variante C ===== */
+  .C-head { display:flex; align-items:center; gap:14px; padding:12px 24px; background:#fff; border-bottom:1px solid var(--line); }
+  .C-head .logo { font-weight:700; }
+  .C-home { min-height:calc(100vh - 60px); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:0 16px 80px; }
+  .C-home h1 { margin:0; font-size:34px; }
+  .C-search { display:flex; align-items:center; gap:6px; width:min(720px,94vw); background:#fff; border:1px solid var(--line); border-radius:99px; padding:6px 6px 6px 8px; box-shadow:0 2px 10px rgba(0,0,0,.06); }
+  .C-search select { border:none; background:var(--accent-soft); color:var(--accent); border-radius:99px; max-width:220px; }
+  .C-search input { flex:1; border:none; outline:none; font-size:16px; padding:8px; }
+  .C-search button.primary { border-radius:99px; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; max-width:720px; } .chips button { border-radius:99px; font-size:13px; }
+  .C-results { display:grid; grid-template-columns:1fr 340px; gap:24px; max-width:1180px; margin:0 auto; padding:20px 24px 90px; }
+  .C-sources { display:flex; flex-direction:column; gap:10px; }
+  .src-card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px; cursor:pointer; }
+  .src-card:hover { border-color:var(--accent); } .src-card .n { float:right; }
+  .src-card .ex { font-size:13px; color:#444; margin-top:6px; display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; }
+  .C-drawer { position:fixed; top:0; right:0; bottom:0; width:min(460px,96vw); background:#fff; box-shadow:-6px 0 24px rgba(0,0,0,.15); padding:18px; overflow:auto; z-index:50; }
+  .C-overlay { position:fixed; inset:0; background:#2b2f38; z-index:60; display:flex; flex-direction:column; }
+  .C-overlay header { display:flex; align-items:center; gap:10px; color:#fff; padding:10px 18px; }
+  .C-overlay header button { background:#444; color:#fff; border:none; }
+  .C-overlay .body { flex:1; overflow:auto; padding:10px 0 80px; } .C-overlay .pdfpage { width:min(720px,94vw); margin:0 auto; }
+  @media (max-width: 900px) { .B { grid-template-columns:1fr; height:auto; } .B aside.right { min-height:400px; } .C-results { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<dialog id="dlg" class="A-modal"></dialog>
+<div id="proto-bar"></div>
+
+<script>
+// ===================== DADOS FALSOS =====================
+const collections = [
+  { id: 'c1', name: 'Segurança do trabalho' },
+  { id: 'c2', name: 'Licitações e concursos' },
+];
+let docs = [
+  { id: 'd1', title: 'NR-12 — Segurança no Trabalho em Máquinas e Equipamentos', collection: 'c1', status: 'Pronto', pages: 112 },
+  { id: 'd2', title: 'NR-6 — Equipamento de Proteção Individual', collection: 'c1', status: 'Pronto', pages: 18 },
+  { id: 'd3', title: 'Lei 14.133/2021 — Licitações e Contratos', collection: 'c2', status: 'Pronto', pages: 96 },
+  { id: 'd4', title: 'Edital — Concurso TRT 2026', collection: 'c2', status: 'Pronto', pages: 64 },
+  { id: 'd5', title: 'Manual do Servidor 2026', collection: null, status: 'Processando', pages: 230 },
+  { id: 'd6', title: 'Contrato digitalizado', collection: null, status: 'Erro', pages: 12, error: 'O PDF não tem texto (parece escaneado).' },
+];
+// os 8 trechos "enviados ao LLM" (numerados como o LLM os vê)
+const sent = {
+  1: { doc: 'd4', page: 41, text: 'Caberá recurso contra o resultado preliminar da prova objetiva no prazo de 2 (dois) dias úteis, contados do dia subsequente ao da divulgação, exclusivamente pelo sistema eletrônico.' },
+  2: { doc: 'd3', page: 72, text: 'Art. 165. Dos atos da Administração decorrentes da aplicação desta Lei cabem recurso, no prazo de 3 (três) dias úteis, contado da data de intimação ou de lavratura da ata.' },
+  3: { doc: 'd4', page: 42, text: 'Os recursos deverão ser fundamentados, com argumentação lógica e consistente, sendo indeferidos liminarmente os interpostos fora do prazo.' },
+  4: { doc: 'd2', page: 3, text: 'Cabe ao empregador quanto ao EPI: adquirir o adequado ao risco de cada atividade e exigir seu uso.' },
+  5: { doc: 'd1', page: 17, text: '12.5.2 As proteções devem ser projetadas e construídas de modo a atender aos requisitos de resistência, fixação firme e garantia de que não possam ser burladas.' },
+  6: { doc: 'd1', page: 9, text: '12.4.1 As zonas de perigo das máquinas e equipamentos devem possuir sistemas de segurança, caracterizados por proteções fixas, proteções móveis e dispositivos de segurança interligados.' },
+  7: { doc: 'd1', page: 16, text: '12.5.1 As proteções móveis devem ser associadas a dispositivos de intertravamento que impeçam o funcionamento da máquina enquanto a proteção estiver aberta.' },
+  8: { doc: 'd3', page: 12, text: 'Art. 18. A fase preparatória do processo licitatório é caracterizada pelo planejamento.' },
+};
+const scenarios = {
+  respondida: { label: 'Respondida (completa)', raw: 'O prazo para recurso contra o resultado preliminar da prova objetiva é de **2 dias úteis**, contados do dia seguinte à divulgação, apenas pelo sistema eletrônico [1]. Recursos fora do prazo são indeferidos liminarmente [3].\n\nSobre máquinas, a NR-12 exige que as zonas de perigo tenham:\n- proteções fixas ou móveis [6];\n- intertravamento nas proteções móveis, impedindo o funcionamento com a proteção aberta [7];\n- proteções resistentes e que não possam ser burladas [5] [12].' },
+  parcial: { label: 'Respondida (parcial)', raw: 'O prazo para recurso contra o resultado preliminar é de **2 dias úteis** [1]. A informação sobre a taxa de inscrição para recursos não consta nos documentos.' },
+  semcitacao: { label: 'Respondida sem citação válida', raw: 'O prazo para recurso é de dois dias úteis após a divulgação do resultado preliminar.' },
+  naoconsta: { label: 'Não consta (portão)' },
+  semdocs: { label: 'Escopo sem documentos prontos' },
+  erro: { label: 'Erro no meio do streaming', raw: 'O prazo para recurso contra o resultado preliminar da prova objetiva é de 2 dias úteis, contados do dia seguinte à divulgação [1], e os recursos fora do prazo' },
+};
+
+// ===================== ESTADO =====================
+const params = new URLSearchParams(location.search);
+const VARIANTS = { A: 'Coluna única com abas', B: 'Bancada de três painéis', C: 'Busca com cartões de fonte' };
+const state = {
+  variant: VARIANTS[params.get('variant')] ? params.get('variant') : 'A',
+  scenario: params.get('cenario') || 'respondida',
+  admin: false,
+  waking: true,
+  tabA: 'perguntar',
+  scope: { type: 'todos', id: null },
+  question: 'Qual o prazo para recurso no edital do TRT e o que a NR-12 exige das proteções de máquinas?',
+  answer: null,       // { phase:'streaming'|'final'|'erro', text, status, citations, meta }
+  pdf: null,          // { docId, page, text, citeIdx }
+  drawer: false,      // variante C
+  cHome: true,        // variante C
+};
+setTimeout(() => { state.waking = false; render(); }, 2500);
+
+// ===================== LÓGICA DA RESPOSTA (simulada) =====================
+const docById = id => docs.find(d => d.id === id);
+const colById = id => collections.find(c => c.id === id);
+function scopeDocs() {
+  if (state.scope.type === 'todos') return docs;
+  if (state.scope.type === 'colecao') return docs.filter(d => d.collection === state.scope.id);
+  return docs.filter(d => d.id === state.scope.id);
+}
+function scopeLabel() {
+  if (state.scope.type === 'todos') return 'Todos os documentos';
+  if (state.scope.type === 'colecao') return 'Coleção: ' + colById(state.scope.id).name;
+  return 'Documento: ' + docById(state.scope.id).title;
+}
+// validação final: remove marcadores fora de 1..8, renumera pela 1ª aparição
+function finalize(raw) {
+  const order = [];
+  let text = raw.replace(/\s*\[(\d+)\]/g, (m, n) => {
+    n = +n; if (!sent[n]) return '';
+    if (!order.includes(n)) order.push(n);
+    return ' [' + (order.indexOf(n) + 1) + ']';
+  });
+  text = text.replace(/(\[\d+\])(\s*\1)+/g, '$1');
+  const citations = order.map((n, i) => ({ numero: i + 1, ...sent[n] }));
+  return { text, citations };
+}
+let streamTimer = null;
+function ask() {
+  clearInterval(streamTimer);
+  state.pdf = null; state.cHome = false;
+  const sc = scenarios[state.scenario];
+  const t0 = performance.now();
+  const ready = scopeDocs().filter(d => d.status === 'Pronto');
+  if (state.scenario === 'semdocs' || ready.length === 0) {
+    state.answer = { phase: 'final', status: 'SemDocumentos', text: 'Não há documentos prontos neste escopo.', citations: [], meta: null };
+    return render();
+  }
+  if (state.scenario === 'naoconsta') {
+    state.answer = { phase: 'final', status: 'NaoConsta', text: 'A informação não consta nos documentos.', citations: [], meta: { modelo: '— (portão, sem LLM)', tokens: null, ms: 180 } };
+    return render();
+  }
+  state.answer = { phase: 'thinking', text: '' };
+  render();
+  const words = sc.raw.split(/(\s+)/);
+  let i = 0;
+  setTimeout(() => {
+    state.answer.phase = 'streaming';
+    streamTimer = setInterval(() => {
+      state.answer.text += words.slice(i, i + 3).join(''); i += 3;
+      if (state.scenario === 'erro' && i > words.length * 0.8) {
+        clearInterval(streamTimer);
+        state.answer = { phase: 'erro', text: '' };
+        return render();
+      }
+      if (i >= words.length) {
+        clearInterval(streamTimer);
+        const f = finalize(sc.raw);
+        state.answer = { phase: 'final', status: 'Respondida', text: f.text, citations: f.citations, semCitacao: f.citations.length === 0,
+          meta: { modelo: 'Gemini 3.8 Flash', tokens: 3412, ms: Math.round(performance.now() - t0) } };
+      }
+      render();
+    }, 45);
+  }, 900); // "raciocínio" do modelo antes do 1º pedaço
+}
+
+// ===================== RENDERIZAÇÃO COMPARTILHADA =====================
+function md(text, final) {
+  // Markdown limitado: parágrafos, listas, negrito. Marcadores viram botões só no texto final.
+  const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+    .replace(/\[(\d+)\]/g, (m, n) => final ? `<button class="cite" data-act="cite" data-n="${n}">${n}</button>` : `<span class="raw-cite">[${n}]</span>`);
+  return text.split(/\n\n/).map(block => {
+    const lines = block.split('\n');
+    if (lines.every(l => l.startsWith('- ') || l === '')) return '<ul>' + lines.filter(Boolean).map(l => '<li>' + inline(l.slice(2)) + '</li>').join('') + '</ul>';
+    const head = lines.filter(l => !l.startsWith('- ')), items = lines.filter(l => l.startsWith('- '));
+    return (head.length ? '<p>' + inline(head.join(' ')) + '</p>' : '') + (items.length ? '<ul>' + items.map(l => '<li>' + inline(l.slice(2)) + '</li>').join('') + '</ul>' : '');
+  }).join('');
+}
+function answerBody() {
+  const a = state.answer;
+  if (!a) return '';
+  if (a.phase === 'thinking') return '<p class="muted"><span class="caret">Procurando nos documentos e pensando</span></p>';
+  if (a.phase === 'streaming') return `<div class="answer caret">${md(a.text, false)}</div>`;
+  if (a.phase === 'erro') return `<div class="notice err">Não foi possível concluir a resposta. Tente novamente. <button data-act="ask" style="margin-left:8px">Tentar de novo</button></div>`;
+  if (a.status === 'NaoConsta') return `<div class="notice info">${a.text}</div>${obsFooter(a)}`;
+  if (a.status === 'SemDocumentos') return `<div class="notice warn">${a.text}</div>`;
+  return `<div class="answer">${md(a.text, true)}</div>${a.semCitacao ? '<div class="notice warn">Resposta sem citação: confira nos documentos.</div>' : ''}${obsFooter(a)}`;
+}
+function obsFooter(a) {
+  if (!a.meta) return '';
+  const tk = a.meta.tokens ? a.meta.tokens.toLocaleString('pt-BR') + ' tokens' : 'tokens n/d';
+  return `<div class="footer-obs">${a.meta.modelo} · ${tk} · ${(a.meta.ms / 1000).toFixed(1).replace('.', ',')} s</div>`;
+}
+function statusBadge(d) { return `<span class="badge s-${d.status}">${d.status}</span>`; }
+function pdfPage(p) {
+  const d = docById(p.docId);
+  const filler = n => Array.from({ length: n }, () => '<span class="filler">████████ ██████ ███████████ ████ ██████████ ███ █████████ ████████ ██████ ████████.</span>').join(' ');
+  return `<div class="pdfpage"><h4><span>${d.title}</span><span>p. ${p.page}</span></h4>
+    <p>${filler(3)}</p><p>${filler(2)} <mark>${p.text}</mark> ${filler(2)}</p><p>${filler(4)}</p><p>${filler(3)}</p></div>`;
+}
+function scopeControls(compact) {
+  const ready = d => d.status === 'Pronto';
+  const opt = (v, l, sel) => `<option value="${v}" ${sel ? 'selected' : ''}>${l}</option>`;
+  const cur = state.scope.type + ':' + (state.scope.id || '');
+  let html = `<select data-act="scope" ${compact ? '' : 'style="min-width:280px"'}>` + opt('todos:', 'Todos os documentos', cur === 'todos:');
+  html += '<optgroup label="Coleções">' + collections.map(c => opt('colecao:' + c.id, c.name, cur === 'colecao:' + c.id)).join('') + '</optgroup>';
+  html += '<optgroup label="Um documento">' + docs.map(d => opt('documento:' + d.id, d.title + (ready(d) ? '' : ' (' + d.status + ')'), cur === 'documento:' + d.id)).join('') + '</optgroup></select>';
+  return html;
+}
+function adminButton() {
+  return state.admin
+    ? `<span class="small muted">Administrador</span> <button class="link small" data-act="logout">sair</button>`
+    : `<button class="small" data-act="login">Entrar como administrador</button>`;
+}
+function wakingBar() { return state.waking ? '<div class="waking">Acordando o servidor… a primeira resposta pode levar até 1 minuto.</div>' : ''; }
+
+// ===================== VARIANTE A — coluna única com abas =====================
+function renderA() {
+  const top = `${wakingBar()}<div class="A-top"><span class="logo">ConsultaDoc</span>
+    <nav><button class="${state.tabA === 'perguntar' ? 'on' : ''}" data-act="tabA" data-v="perguntar">Perguntar</button>
+    <button class="${state.tabA === 'base' ? 'on' : ''}" data-act="tabA" data-v="base">Base de documentos</button></nav>${adminButton()}</div>`;
+  if (state.tabA === 'base') return top + `<div class="A-main" style="max-width:1000px">${docsTable()}</div>`;
+  const a = state.answer;
+  const cites = a && a.phase === 'final' && a.citations.length ? `<h4 style="margin:16px 0 4px">Fontes</h4><ul class="A-cites">${a.citations.map(c =>
+    `<li><button class="cite" data-act="cite" data-n="${c.numero}">${c.numero}</button><div><b>${docById(c.doc).title}</b> <span class="muted small">· p. ${c.page}</span><div class="ex">${c.text}</div></div></li>`).join('')}</ul>` : '';
+  return top + `<div class="A-main">
+    <div class="A-scope"><span class="muted small">Perguntar sobre</span>${scopeControls()}</div>
+    <div class="A-ask"><textarea data-act="q">${state.question}</textarea><button class="primary" data-act="ask">Perguntar</button></div>
+    ${a ? `<div class="card"><div class="small muted" style="margin-bottom:8px">${scopeLabel()}</div>${answerBody()}${cites}</div>` : '<p class="muted small" style="margin-top:20px">As respostas usam só os documentos e mostram documento, página e trecho de cada informação.</p>'}
+  </div>`;
+}
+function docsTable() {
+  const rows = docs.map(d => `<tr><td>${d.title}${d.error ? `<div class="small" style="color:var(--err)">${d.error}</div>` : ''}</td>
+    <td>${state.admin ? `<select data-act="move" data-id="${d.id}"><option value="">Sem coleção</option>${collections.map(c => `<option value="${c.id}" ${d.collection === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}</select>` : (d.collection ? colById(d.collection).name : '<span class="muted">Sem coleção</span>')}</td>
+    <td>${d.pages} p.</td><td>${statusBadge(d)}</td>
+    <td>${d.status === 'Pronto' ? `<button class="link small" data-act="pdf" data-id="${d.id}">Abrir PDF</button>` : ''} ${state.admin ? `<button class="link small danger" data-act="del" data-id="${d.id}">Excluir</button>` : ''}</td></tr>`).join('');
+  return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><h3 style="margin:0;flex:1">Documentos</h3>
+    ${state.admin ? '<button data-act="newcol">Nova coleção</button><button class="primary" data-act="upload">Enviar PDF</button>' : '<span class="small muted">Só o administrador envia e exclui documentos.</span>'}</div>
+    <table class="docs"><tr><th>Documento</th><th>Coleção</th><th>Páginas</th><th>Status</th><th></th></tr>${rows}</table>
+    <p class="small muted">Limite: PDF com texto, até X MB e Y páginas.</p>`;
+}
+
+// ===================== VARIANTE B — bancada de três painéis =====================
+function renderB() {
+  const isOn = (t, id) => state.scope.type === t && (state.scope.id || null) === (id || null);
+  const docItem = d => `<div class="tree-item tree-doc ${isOn('documento', d.id) ? 'on' : ''}" data-act="setscope" data-t="documento" data-id="${d.id}" title="${d.error || ''}">
+    <span class="dot s-${d.status}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${d.title}</span>
+    ${state.admin ? `<button class="link small danger act" data-act="del" data-id="${d.id}">✕</button>` : ''}</div>`;
+  const left = `<aside class="left"><div style="display:flex;align-items:center;justify-content:space-between"><b>ConsultaDoc</b></div>
+    <div class="small" style="margin:6px 0 10px">${adminButton()}</div>
+    ${state.admin ? '<div style="display:flex;gap:6px;margin-bottom:8px"><button class="primary small" data-act="upload">+ PDF</button><button class="small" data-act="newcol">+ Coleção</button></div>' : ''}
+    <div class="tree-item ${isOn('todos') ? 'on' : ''}" data-act="setscope" data-t="todos">📚 Todos os documentos</div>
+    <div class="group">Coleções</div>
+    ${collections.map(c => `<div class="tree-item ${isOn('colecao', c.id) ? 'on' : ''}" data-act="setscope" data-t="colecao" data-id="${c.id}">📁 ${c.name}</div>${docs.filter(d => d.collection === c.id).map(docItem).join('')}`).join('')}
+    <div class="group">Sem coleção</div>${docs.filter(d => !d.collection).map(docItem).join('')}
+    <p class="small muted" style="margin:14px 8px">Clique numa coleção ou documento para limitar a pergunta.</p></aside>`;
+  const a = state.answer;
+  const center = `<main>${wakingBar()}<div class="center-scroll">
+      ${a ? `<div class="small muted">Você perguntou · ${scopeLabel()}</div><h3 style="margin:4px 0 14px">${state.question}</h3>${answerBody()}` : '<div class="muted" style="margin-top:30vh;text-align:center">Escolha o escopo à esquerda e faça uma pergunta.</div>'}
+    </div>
+    <div class="composer"><div class="small muted" style="margin-bottom:6px">Perguntando sobre: <b>${scopeLabel()}</b></div>
+      <div style="display:flex;gap:8px"><textarea data-act="q">${state.question}</textarea><button class="primary" data-act="ask">Perguntar</button></div></div></main>`;
+  const p = state.pdf;
+  const cits = a && a.phase === 'final' ? a.citations : [];
+  const right = `<aside class="right">${p ? `<div class="pdf-toolbar"><b style="flex:1">${docById(p.docId).title} · p. ${p.page}</b>
+      ${cits.length > 1 ? `<button class="small" data-act="citeNav" data-d="-1">◀</button><span>${(p.citeIdx ?? 0) + 1}/${cits.length}</span><button class="small" data-act="citeNav" data-d="1">▶</button>` : ''}
+      <button class="small" data-act="newtab">Nova aba</button></div>${pdfPage(p)}`
+    : `<div class="muted" style="text-align:center;margin-top:30vh">O PDF abre aqui, na página citada,<br>quando você clica numa citação.</div>`}</aside>`;
+  return `<div class="B">${left}${center}${right}</div>`;
+}
+
+// ===================== VARIANTE C — busca com cartões de fonte =====================
+function renderC() {
+  const head = `${wakingBar()}<div class="C-head"><span class="logo" data-act="home" style="cursor:pointer">ConsultaDoc</span>
+    ${state.cHome ? '' : `<div class="C-search" style="flex:1;box-shadow:none">${scopeControls(true)}<input type="text" data-act="q" value="${state.question.replace(/"/g, '&quot;')}"><button class="primary" data-act="ask">Perguntar</button></div>`}
+    <span style="flex:${state.cHome ? 1 : 0}"></span><button data-act="drawer">Documentos (${docs.length})</button>${adminButton()}</div>`;
+  let body;
+  if (state.cHome) {
+    body = `<div class="C-home"><h1>O que você quer saber?</h1><p class="muted" style="margin:0">Respostas só com base nos documentos, com a página de cada informação.</p>
+      <div class="C-search">${scopeControls(true)}<input type="text" data-act="q" value="${state.question.replace(/"/g, '&quot;')}"><button class="primary" data-act="ask">Perguntar</button></div>
+      <div class="chips">${['Qual o prazo para recurso no edital do TRT?', 'O que a NR-12 exige das proteções móveis?', 'Quando o EPI é obrigatório?', 'Qual o prazo de recurso na Lei 14.133?'].map(q => `<button data-act="suggest" data-q="${q}">${q}</button>`).join('')}</div></div>`;
+  } else {
+    const a = state.answer;
+    const cards = a && a.phase === 'final' ? a.citations.map(c => `<div class="src-card" data-act="cite" data-n="${c.numero}"><span class="cite n">${c.numero}</span>
+      <b class="small">${docById(c.doc).title}</b><div class="small muted">Página ${c.page}</div><div class="ex">${c.text}</div></div>`).join('') : '';
+    body = `<div class="C-results"><div><div class="small muted">${scopeLabel()}</div><h2 style="margin:4px 0 14px;font-size:20px">${state.question}</h2>${answerBody()}</div>
+      <div class="C-sources">${cards ? '<div class="small muted">Fontes citadas</div>' + cards : (a && a.phase !== 'final' ? '<div class="small muted">As fontes aparecem quando a resposta termina.</div>' : '')}</div></div>`;
+  }
+  const drawer = state.drawer ? `<div class="C-drawer"><div style="display:flex;align-items:center;margin-bottom:12px"><h3 style="margin:0;flex:1">Documentos</h3><button data-act="drawer">Fechar</button></div>
+    ${state.admin ? '<div style="display:flex;gap:6px;margin-bottom:12px"><button class="primary" data-act="upload">Enviar PDF</button><button data-act="newcol">Nova coleção</button></div>' : ''}
+    ${[...collections, { id: null, name: 'Sem coleção' }].map(c => `<div class="group small muted" style="margin:14px 0 6px;text-transform:uppercase">${c.name}</div>` +
+      docs.filter(d => d.collection === c.id).map(d => `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div>${d.title}</div>
+        <div class="small">${statusBadge(d)} <span class="muted">${d.pages} p.</span> ${d.status === 'Pronto' ? `<button class="link small" data-act="askdoc" data-id="${d.id}">Perguntar só neste</button>` : ''}
+        ${state.admin ? `<button class="link small danger" data-act="del" data-id="${d.id}">Excluir</button>` : ''}</div>${d.error ? `<div class="small" style="color:var(--err)">${d.error}</div>` : ''}</div>`).join('')).join('')}</div>` : '';
+  const p = state.pdf; const cits = state.answer && state.answer.phase === 'final' ? state.answer.citations : [];
+  const overlay = p ? `<div class="C-overlay"><header><b style="flex:1">${docById(p.docId).title} · página ${p.page}</b>
+    ${cits.length > 1 ? `<button data-act="citeNav" data-d="-1">◀ Fonte anterior</button><span>${(p.citeIdx ?? 0) + 1} de ${cits.length}</span><button data-act="citeNav" data-d="1">Próxima fonte ▶</button>` : ''}
+    <button data-act="newtab">Abrir em nova aba</button><button data-act="closepdf">Fechar ✕</button></header><div class="body">${pdfPage(p)}</div></div>` : '';
+  return head + body + drawer + overlay;
+}
+
+// ===================== MODAL DO PDF (variante A) =====================
+function renderDialog() {
+  const dlg = document.getElementById('dlg');
+  if (state.variant !== 'A' || !state.pdf) { if (dlg.open) dlg.close(); return; }
+  const p = state.pdf; const cits = state.answer && state.answer.phase === 'final' ? state.answer.citations : [];
+  dlg.innerHTML = `<header><b>${docById(p.docId).title} · p. ${p.page}</b><span>
+    ${cits.length > 1 && p.citeIdx != null ? `<button class="small" data-act="citeNav" data-d="-1">◀</button> ${p.citeIdx + 1}/${cits.length} <button class="small" data-act="citeNav" data-d="1">▶</button>` : ''}
+    <button class="small" data-act="newtab">Nova aba</button> <button class="small" data-act="closepdf">Fechar</button></span></header><div class="body">${pdfPage(p)}</div>`;
+  if (!dlg.open) dlg.showModal();
+}
+
+// ===================== BARRA DO PROTÓTIPO =====================
+function renderBar() {
+  document.getElementById('proto-bar').innerHTML = `<button data-act="var" data-d="-1">←</button>
+    <span class="lbl">${state.variant} (${VARIANTS[state.variant]})</span><button data-act="var" data-d="1">→</button><span class="sep"></span>
+    Cenário <select data-act="scenario">${Object.entries(scenarios).map(([k, v]) => `<option value="${k}" ${k === state.scenario ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
+    <button data-act="wake">Simular servidor dormindo</button>`;
+}
+
+function render() {
+  const app = document.getElementById('app');
+  app.innerHTML = state.variant === 'A' ? renderA() : state.variant === 'B' ? renderB() : renderC();
+  renderDialog(); renderBar();
+}
+
+// ===================== EVENTOS =====================
+function setVariant(v) { state.variant = v; const u = new URL(location); u.searchParams.set('variant', v); history.replaceState(null, '', u); render(); }
+function openCite(n) {
+  const c = state.answer.citations.find(c => c.numero === +n); if (!c) return;
+  state.pdf = { docId: c.doc, page: c.page, text: c.text, citeIdx: state.answer.citations.indexOf(c) }; render();
+}
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const act = el.dataset.act;
+  if (['scope', 'scenario', 'move', 'q'].includes(act)) return;
+  if (act === 'var') { const k = Object.keys(VARIANTS); setVariant(k[(k.indexOf(state.variant) + +el.dataset.d + k.length) % k.length]); }
+  else if (act === 'ask') ask();
+  else if (act === 'cite') openCite(el.dataset.n);
+  else if (act === 'citeNav') { const cits = state.answer.citations; const i = ((state.pdf.citeIdx ?? 0) + +el.dataset.d + cits.length) % cits.length; openCite(cits[i].numero); }
+  else if (act === 'closepdf') { state.pdf = null; render(); }
+  else if (act === 'newtab') alert('Abriria /documents/{id}/pdf#page=N numa aba nova (visualizador do navegador).');
+  else if (act === 'tabA') { state.tabA = el.dataset.v; render(); }
+  else if (act === 'setscope') { state.scope = { type: el.dataset.t, id: el.dataset.id || null }; render(); }
+  else if (act === 'login') { const k = prompt('Chave de administrador (protótipo: qualquer texto)'); if (k) { state.admin = true; render(); } }
+  else if (act === 'logout') { state.admin = false; render(); }
+  else if (act === 'del') { e.stopPropagation(); const d = docById(el.dataset.id); if (confirm(`Excluir "${d.title}"? Os trechos e o PDF guardado serão apagados.`)) { docs = docs.filter(x => x.id !== d.id); if (state.scope.id === d.id) state.scope = { type: 'todos', id: null }; render(); } }
+  else if (act === 'upload') {
+    const name = prompt('Nome do arquivo (simula o envio de um PDF)', 'Regulamento interno.pdf'); if (!name) return;
+    const d = { id: 'n' + Date.now(), title: name.replace(/\.pdf$/i, ''), collection: null, status: 'Processando', pages: 40 }; docs.push(d); render();
+    setTimeout(() => { d.status = 'Pronto'; render(); }, 5000);
+  }
+  else if (act === 'newcol') { const n = prompt('Nome da nova coleção'); if (n) { collections.push({ id: 'c' + Date.now(), name: n }); render(); } }
+  else if (act === 'pdf') { const d = docById(el.dataset.id); state.pdf = { docId: d.id, page: 1, text: '(primeira página do documento)', citeIdx: null }; render(); }
+  else if (act === 'drawer') { state.drawer = !state.drawer; render(); }
+  else if (act === 'home') { state.cHome = true; state.answer = null; render(); }
+  else if (act === 'suggest') { state.question = el.dataset.q; ask(); }
+  else if (act === 'askdoc') { state.scope = { type: 'documento', id: el.dataset.id }; state.drawer = false; state.cHome = true; render(); }
+  else if (act === 'wake') { state.waking = true; render(); setTimeout(() => { state.waking = false; render(); }, 2500); }
+});
+document.addEventListener('change', e => {
+  const el = e.target; const act = el.dataset.act;
+  if (act === 'scope') { const [t, id] = el.value.split(':'); state.scope = { type: t, id: id || null }; render(); }
+  else if (act === 'scenario') { state.scenario = el.value; const u = new URL(location); u.searchParams.set('cenario', el.value); history.replaceState(null, '', u); if (state.answer) ask(); else render(); }
+  else if (act === 'move') { docById(el.dataset.id).collection = el.value || null; render(); }
+});
+document.addEventListener('input', e => { if (e.target.dataset.act === 'q') state.question = e.target.value; });
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if (t.matches('input, textarea, select, [contenteditable]')) { if (e.key === 'Enter' && !e.shiftKey && t.dataset.act === 'q') { e.preventDefault(); ask(); } return; }
+  const k = Object.keys(VARIANTS);
+  if (e.key === 'ArrowRight') setVariant(k[(k.indexOf(state.variant) + 1) % k.length]);
+  if (e.key === 'ArrowLeft') setVariant(k[(k.indexOf(state.variant) + k.length - 1) % k.length]);
+  if (e.key === 'Escape' && state.pdf) { state.pdf = null; render(); }
+});
+document.getElementById('dlg').addEventListener('close', () => { if (state.pdf && state.variant === 'A') { state.pdf = null; render(); } });
+render();
+</script>
+</body>
+</html>

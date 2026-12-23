@@ -30,6 +30,10 @@ _Evite_: chat, conversa, mensagem
 O alvo de uma pergunta: todos os documentos, uma coleção ou um documento.
 _Evite_: filtro, contexto
 
+**Pergunta sugerida**:
+Uma pergunta pronta, mantida pelo Administrador, oferecida ao Visitante na tela inicial para mostrar o que a base sabe responder.
+_Evite_: exemplo, atalho, FAQ
+
 **Resposta** (`Answer`):
 O texto gerado a partir apenas dos trechos encontrados, acompanhado das citações, ou a declaração de que a informação não consta nos documentos.
 

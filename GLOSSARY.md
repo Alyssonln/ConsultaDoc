@@ -1,0 +1,44 @@
+# ConsultaDoc
+
+Base de conhecimento pessoal: o dono alimenta a base com PDFs e qualquer visitante faz perguntas sobre eles, recebendo respostas com citação da fonte.
+
+## Base
+
+**Documento** (`Document`):
+Um arquivo PDF com texto enviado à base, com seu status de processamento. O PDF original é guardado.
+_Evite_: arquivo, fonte
+
+**Coleção** (`Collection`):
+Um agrupamento de documentos por assunto. Um documento pertence a no máximo uma coleção; excluir a coleção deixa seus documentos sem coleção.
+_Evite_: pasta, tag, categoria
+
+**Trecho** (`Chunk`):
+Um pedaço contíguo do texto de um documento, com a página de onde saiu, que é a unidade de busca.
+_Evite_: fragmento, passagem, chunk (em texto para humanos)
+
+## Pergunta
+
+**Pergunta**:
+Uma consulta independente em linguagem natural, sem contexto de perguntas anteriores, feita sobre exatamente um escopo.
+_Evite_: chat, conversa, mensagem
+
+**Escopo**:
+O alvo de uma pergunta: todos os documentos, uma coleção ou um documento.
+_Evite_: filtro, contexto
+
+**Resposta** (`Answer`):
+O texto gerado a partir apenas dos trechos encontrados, acompanhado das citações, ou a declaração de que a informação não consta nos documentos.
+
+**Citação** (`Citation`):
+A referência de uma resposta a um trecho: documento, página e texto original do trecho.
+_Evite_: fonte, referência
+
+## Papéis
+
+**Administrador**:
+O dono da base, o único que pode enviar e excluir documentos e criar, editar ou excluir coleções.
+_Evite_: admin, dono, usuário
+
+**Visitante**:
+Quem usa a demo pública sem a chave de administrador: só consulta a base e faz perguntas.
+_Evite_: usuário, convidado

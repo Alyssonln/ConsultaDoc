@@ -1,0 +1,34 @@
+@implements IDisposable
+@inject AppState S
+
+@{ var a = S.Answer; }
+@if (a is { Phase: Phase.Final, Citations.Count: > 0 })
+{
+    <MudText Typo="Typo.overline" Color="Color.Secondary">Fontes citadas</MudText>
+    <div class="sources">
+        @foreach (var c in a.Citations)
+        {
+            <div class="src-card" @onclick="() => S.OpenCitation(c.Numero)">
+                <div class="src-top">
+                    <span class="cite">@c.Numero</span>
+                    <div class="src-title">@S.DocById(c.DocId).Title</div>
+                </div>
+                <div class="src-page"><MudIcon Icon="@Icons.Material.Outlined.Bookmark" Size="Size.Small" /> Página @c.Page</div>
+                <div class="src-ex">“@c.Text”</div>
+                <div class="src-open">Abrir na página <MudIcon Icon="@Icons.Material.Rounded.ArrowForward" Size="Size.Small" /></div>
+            </div>
+        }
+    </div>
+}
+else if (a is { Phase: Phase.Pensando or Phase.Streaming })
+{
+    <MudText Typo="Typo.overline" Color="Color.Secondary">Fontes citadas</MudText>
+    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="110px" Class="mb-3 rounded-lg" />
+    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="110px" Class="rounded-lg" />
+}
+
+@code {
+    protected override void OnInitialized() => S.Changed += OnChanged;
+    void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => S.Changed -= OnChanged;
+}

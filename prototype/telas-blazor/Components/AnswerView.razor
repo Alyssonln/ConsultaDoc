@@ -1,0 +1,87 @@
+@inject AppState S
+
+@{ var a = Answer; }
+<div class="answer-card">
+    <div class="answer-head">
+        <MudText Typo="Typo.caption" Color="Color.Secondary">@a.ScopeLabel</MudText>
+        <MudText Typo="Typo.h6" Class="question">@a.Question</MudText>
+    </div>
+
+    @switch (a.Phase)
+    {
+        case Phase.Pensando:
+            <div class="thinking">
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Primary" />
+                <span>Procurando nos documentos…</span>
+            </div>
+            <MudSkeleton Width="92%" /><MudSkeleton Width="80%" /><MudSkeleton Width="60%" />
+            break;
+
+        case Phase.Erro:
+            <MudAlert Severity="Severity.Error" Variant="Variant.Text" Class="mt-2">
+                Não foi possível concluir a resposta. Tente novamente.
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" Class="ml-3" OnClick="S.AskAsync"
+                           StartIcon="@Icons.Material.Rounded.Refresh">Tentar de novo</MudButton>
+            </MudAlert>
+            break;
+
+        case Phase.Final when a.Status == AnswerStatus.NaoConsta:
+            <div class="empty-state">
+                <MudIcon Icon="@Icons.Material.Outlined.SearchOff" Size="Size.Large" Color="Color.Secondary" />
+                <MudText Typo="Typo.subtitle1"><b>@a.Text</b></MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary">Tente reformular a pergunta ou escolher outro escopo.</MudText>
+            </div>
+            <Footer A="a" />
+            break;
+
+        case Phase.Final when a.Status == AnswerStatus.SemDocumentos:
+            <div class="empty-state">
+                <MudIcon Icon="@Icons.Material.Outlined.HourglassEmpty" Size="Size.Large" Color="Color.Warning" />
+                <MudText Typo="Typo.subtitle1"><b>@a.Text</b></MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary">Escolha outro escopo ou aguarde o processamento terminar.</MudText>
+            </div>
+            break;
+
+        default:
+            var final = a.Phase == Phase.Final;
+            <div class="answer @(final ? "" : "streaming")">
+                @foreach (var b in RichText.Parse(a.Text))
+                {
+                    if (b.IsList)
+                    {
+                        <ul>@foreach (var line in b.Lines) { <li>@Line(line, final)</li> }</ul>
+                    }
+                    else
+                    {
+                        <p>@Line(b.Lines[0], final)</p>
+                    }
+                }
+            </div>
+            @if (final && a.SemCitacao)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true" Class="mt-2">Resposta sem citação: confira nos documentos.</MudAlert>
+            }
+            @if (final) { <Footer A="a" /> }
+            break;
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Answer Answer { get; set; } = default!;
+
+    RenderFragment Line(List<Segment> segs, bool final) => @<text>
+        @foreach (var s in segs)
+        {
+            switch (s.Kind)
+            {
+                case SegKind.Bold: <b>@s.Value</b> break;
+                case SegKind.Cite when final:
+                    var n = int.Parse(s.Value);
+                    <button class="cite @(S.Pdf?.CiteIndex == n - 1 ? "on" : "")" @onclick="() => S.OpenCitation(n)">@n</button>
+                    break;
+                case SegKind.Cite: <span class="raw-cite">[@s.Value]</span> break;
+                default: @s.Value break;
+            }
+        }
+    </text>;
+}

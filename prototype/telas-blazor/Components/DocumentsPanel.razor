@@ -1,0 +1,170 @@
+@implements IDisposable
+@inject AppState S
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<div class="docs-panel">
+    <div class="docs-head">
+        <MudText Typo="Typo.h6">Documentos</MudText>
+        <MudSpacer />
+        <MudIconButton Icon="@Icons.Material.Rounded.Close" OnClick="OnClose" />
+    </div>
+
+    @if (S.IsAdmin)
+    {
+        <div class="admin-actions">
+            <MudFileUpload T="IBrowserFile" Accept=".pdf" FilesChanged="Upload">
+                <CustomContent Context="upload">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false" StartIcon="@Icons.Material.Rounded.UploadFile"
+                               OnClick="upload.OpenFilePickerAsync">Enviar PDF</MudButton>
+                </CustomContent>
+            </MudFileUpload>
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Rounded.CreateNewFolder" OnClick="() => _adding = !_adding">Nova coleção</MudButton>
+        </div>
+        <MudText Typo="Typo.caption" Color="Color.Secondary">PDF com texto, até 20 MB e 300 páginas (valores a decidir).</MudText>
+        @if (_adding)
+        {
+            <div class="inline-add">
+                <MudTextField @bind-Value="_newCol" Placeholder="Nome da coleção" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" AutoFocus="true" />
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false" Disabled="string.IsNullOrWhiteSpace(_newCol)" OnClick="AddCol">Criar</MudButton>
+            </div>
+        }
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Info" Variant="Variant.Text" Dense="true" Class="my-2">Só o administrador envia, exclui e organiza os documentos.</MudAlert>
+    }
+
+    @foreach (var group in Groups())
+    {
+        <div class="group-head">
+            <MudIcon Icon="@(group.Col is null ? Icons.Material.Outlined.Inbox : Icons.Material.Outlined.Folder)" Size="Size.Small" />
+            <span>@(group.Col?.Name ?? "Sem coleção")</span>
+            <span class="muted">· @group.Docs.Count</span>
+            <MudSpacer />
+            @if (group.Col is { } col)
+            {
+                <MudTooltip Text="Perguntar nesta coleção">
+                    <MudIconButton Icon="@Icons.Material.Outlined.QuestionAnswer" Size="Size.Small" OnClick="() => AskIn(new(ScopeType.Colecao, col.Id))" />
+                </MudTooltip>
+                @if (S.IsAdmin)
+                {
+                    <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => Rename(col)" />
+                    <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="() => DeleteCol(col)" />
+                }
+            }
+        </div>
+        @if (group.Docs.Count == 0)
+        {
+            <div class="doc-row muted small">Nenhum documento.</div>
+        }
+        @foreach (var d in group.Docs)
+        {
+            <div class="doc-row">
+                <MudIcon Icon="@Icons.Material.Outlined.PictureAsPdf" Class="doc-icon" />
+                <div class="doc-main">
+                    <div class="doc-title">@d.Title</div>
+                    <div class="doc-meta">
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@StatusColor(d.Status)" Class="ma-0">
+                            @if (d.Status == DocStatus.Processando) { <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-1" Style="width:12px;height:12px" /> }
+                            @d.Status
+                        </MudChip>
+                        <span>@d.Pages páginas</span>
+                    </div>
+                    @if (d.Error is not null) { <div class="doc-error">@d.Error</div> }
+                </div>
+                <MudMenu Icon="@Icons.Material.Rounded.MoreVert" Size="Size.Small" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                    <MudMenuItem Icon="@Icons.Material.Outlined.QuestionAnswer" Disabled="d.Status != DocStatus.Pronto" OnClick="() => AskIn(new(ScopeType.Documento, d.Id))">Perguntar só neste</MudMenuItem>
+                    <MudMenuItem Icon="@Icons.Material.Outlined.MenuBook" Disabled="d.Status != DocStatus.Pronto" OnClick="() => { S.OpenDocument(d.Id); OnClose.InvokeAsync(); }">Abrir PDF</MudMenuItem>
+                    @if (S.IsAdmin)
+                    {
+                        <MudDivider />
+                        <div class="menu-head">Mover para</div>
+                        @foreach (var c in S.Collections.Where(c => c.Id != d.CollectionId))
+                        {
+                            <MudMenuItem Icon="@Icons.Material.Outlined.DriveFileMove" OnClick="() => S.MoveDoc(d.Id, c.Id)">@c.Name</MudMenuItem>
+                        }
+                        @if (d.CollectionId is not null)
+                        {
+                            <MudMenuItem Icon="@Icons.Material.Outlined.Inbox" OnClick="() => S.MoveDoc(d.Id, null)">Sem coleção</MudMenuItem>
+                        }
+                        <MudDivider />
+                        <MudMenuItem Icon="@Icons.Material.Outlined.Delete" IconColor="Color.Error" OnClick="() => Delete(d)">Excluir</MudMenuItem>
+                    }
+                </MudMenu>
+            </div>
+        }
+    }
+
+    @if (S.IsAdmin)
+    {
+        <MudDivider Class="my-4" />
+        <MudText Typo="Typo.subtitle2">Perguntas sugeridas na tela inicial</MudText>
+        <MudText Typo="Typo.caption" Color="Color.Secondary">Ajuste quando trocar o tema da base.</MudText>
+        <div class="sugs">
+            @foreach (var q in S.Suggestions.ToList())
+            {
+                <MudChip T="string" Variant="Variant.Outlined" OnClose="() => { S.Suggestions.Remove(q); S.Notify(); }">@q</MudChip>
+            }
+        </div>
+        <div class="inline-add">
+            <MudTextField @bind-Value="_newSug" Placeholder="Nova pergunta sugerida" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" />
+            <MudButton Variant="Variant.Outlined" Disabled="string.IsNullOrWhiteSpace(_newSug)" OnClick="AddSug">Adicionar</MudButton>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public EventCallback OnClose { get; set; }
+    bool _adding;
+    string _newCol = "", _newSug = "";
+
+    record Group(Collection? Col, List<Doc> Docs);
+    IEnumerable<Group> Groups() =>
+        S.Collections.Select(c => new Group(c, S.Docs.Where(d => d.CollectionId == c.Id).ToList()))
+         .Append(new Group(null, S.Docs.Where(d => d.CollectionId is null).ToList()));
+
+    static Color StatusColor(DocStatus s) => s switch { DocStatus.Pronto => Color.Success, DocStatus.Processando => Color.Warning, _ => Color.Error };
+
+    async Task Upload(IBrowserFile? f)
+    {
+        if (f is null) return;
+        if (f.Size > 20 * 1024 * 1024) { Snackbar.Add("Arquivo acima de 20 MB.", Severity.Error); return; }
+        Snackbar.Add($"\"{f.Name}\" enviado. Processando em segundo plano…", Severity.Normal);
+        await S.UploadAsync(f.Name, f.Size);
+        Snackbar.Add($"\"{f.Name}\" está pronto para perguntas.", Severity.Success);
+    }
+
+    void AddCol() { S.AddCollection(_newCol.Trim()); _newCol = ""; _adding = false; }
+    void AddSug() { S.Suggestions.Add(_newSug.Trim()); _newSug = ""; S.Notify(); }
+
+    async Task AskIn(Scope scope) { S.SetScope(scope); S.Reset(); await OnClose.InvokeAsync(); }
+
+    async Task Delete(Doc d)
+    {
+        var ok = await Dialogs.ShowMessageBoxAsync("Excluir documento",
+            $"Excluir \"{d.Title}\"? Os trechos e o PDF guardado serão apagados. Isso não pode ser desfeito.",
+            yesText: "Excluir", cancelText: "Cancelar");
+        if (ok == true) { S.DeleteDoc(d.Id); Snackbar.Add("Documento excluído.", Severity.Normal); }
+    }
+
+    async Task DeleteCol(Collection c)
+    {
+        var ok = await Dialogs.ShowMessageBoxAsync("Excluir coleção",
+            $"Excluir a coleção \"{c.Name}\"? Os documentos dela não são apagados: ficam sem coleção.",
+            yesText: "Excluir coleção", cancelText: "Cancelar");
+        if (ok == true) S.DeleteCollection(c.Id);
+    }
+
+    async Task Rename(Collection c)
+    {
+        var parameters = new DialogParameters<RenameDialog> { { x => x.Name, c.Name } };
+        var dlg = await Dialogs.ShowAsync<RenameDialog>("Renomear coleção", parameters);
+        var res = await dlg.Result;
+        if (res is { Canceled: false, Data: string name } && !string.IsNullOrWhiteSpace(name)) S.RenameCollection(c.Id, name.Trim());
+    }
+
+    protected override void OnInitialized() => S.Changed += OnChanged;
+    void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => S.Changed -= OnChanged;
+}

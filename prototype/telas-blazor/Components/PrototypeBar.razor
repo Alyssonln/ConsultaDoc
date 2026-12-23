@@ -1,0 +1,22 @@
+@* Barra do protótipo: propositalmente fora do design avaliado. *@
+@inject AppState S
+
+<div class="proto-bar">
+    <span class="tag">PROTÓTIPO</span>
+    <label>Cenário</label>
+    <select value="@S.ScenarioKey" @onchange="Change">
+        @foreach (var sc in S.Scenarios)
+        {
+            <option value="@sc.Key">@sc.Label</option>
+        }
+    </select>
+    <button @onclick="() => S.SimulateWakingAsync()">Servidor dormindo</button>
+</div>
+
+@code {
+    async Task Change(ChangeEventArgs e)
+    {
+        S.ScenarioKey = e.Value?.ToString() ?? "respondida";
+        if (S.Answer is not null) await S.AskAsync(); else S.Notify();
+    }
+}

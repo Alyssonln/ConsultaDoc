@@ -1,0 +1,45 @@
+﻿@page "/"
+@implements IDisposable
+@inject AppState S
+
+<PageTitle>ConsultaDoc</PageTitle>
+
+@if (S.Answer is null && S.Pdf is null)
+{
+    <section class="hero">
+        <div class="hero-badge"><MudIcon Icon="@Icons.Material.Rounded.AutoAwesome" Size="Size.Small" /> Respostas com fonte</div>
+        <h1>O que você quer saber?</h1>
+        <p class="hero-sub">As respostas vêm só dos documentos da base, com o documento e a página de cada informação.</p>
+        <SearchBox Large="true" />
+        <div class="chips">
+            @foreach (var q in S.Suggestions)
+            {
+                <MudChip T="string" Variant="Variant.Outlined" Class="sug" OnClick="() => Suggest(q)">@q</MudChip>
+            }
+        </div>
+        <div class="hero-stats">
+            <span><b>@S.Docs.Count(d => d.Status == DocStatus.Pronto)</b> documentos prontos</span>
+            <span>·</span>
+            <span><b>@S.Collections.Count</b> coleções</span>
+        </div>
+    </section>
+}
+else
+{
+    <div class="results-top"><SearchBox /></div>
+    <div class="results @(S.Pdf is not null ? "with-pdf" : "")">
+        <div class="results-main">
+            @if (S.Answer is not null) { <AnswerView Answer="S.Answer" /> }
+        </div>
+        <aside class="results-side">
+            @if (S.Pdf is not null) { <PdfPanel /> } else { <SourcesPanel /> }
+        </aside>
+    </div>
+}
+
+@code {
+    async Task Suggest(string q) { S.Question = q; await S.AskAsync(); }
+    protected override void OnInitialized() => S.Changed += OnChanged;
+    void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => S.Changed -= OnChanged;
+}

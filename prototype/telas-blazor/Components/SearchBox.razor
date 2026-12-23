@@ -1,0 +1,52 @@
+@implements IDisposable
+@inject AppState S
+
+<div class="searchbox @(Large ? "large" : "")">
+    <MudMenu AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" MaxHeight="420">
+        <ActivatorContent>
+            <MudButton Variant="Variant.Filled" DropShadow="false" Class="scope-btn" EndIcon="@Icons.Material.Rounded.ExpandMore"
+                       StartIcon="@ScopeIcon">
+                <span class="scope-label">@S.ScopeLabel</span>
+            </MudButton>
+        </ActivatorContent>
+        <ChildContent>
+            <MudMenuItem Icon="@Icons.Material.Outlined.LibraryBooks" OnClick="() => S.SetScope(new(ScopeType.Todos, null))">Todos os documentos</MudMenuItem>
+            <MudDivider />
+            <div class="menu-head">Coleções</div>
+            @foreach (var c in S.Collections)
+            {
+                <MudMenuItem Icon="@Icons.Material.Outlined.Folder" OnClick="() => S.SetScope(new(ScopeType.Colecao, c.Id))">@c.Name</MudMenuItem>
+            }
+            <MudDivider />
+            <div class="menu-head">Um documento</div>
+            @foreach (var d in S.Docs)
+            {
+                <MudMenuItem Icon="@Icons.Material.Outlined.Description" Disabled="d.Status != DocStatus.Pronto"
+                             OnClick="() => S.SetScope(new(ScopeType.Documento, d.Id))">
+                    @d.Title @if (d.Status != DocStatus.Pronto) { <span class="muted"> · @d.Status</span> }
+                </MudMenuItem>
+            }
+        </ChildContent>
+    </MudMenu>
+    <input class="q" value="@S.Question" @oninput="e => S.Question = e.Value?.ToString() ?? string.Empty"
+           @onkeydown="Key" placeholder="Pergunte algo sobre os documentos…" />
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false" Class="ask-btn" OnClick="S.AskAsync"
+               Disabled="string.IsNullOrWhiteSpace(S.Question)" EndIcon="@Icons.Material.Rounded.ArrowUpward">Perguntar</MudButton>
+</div>
+
+@code {
+    [Parameter] public bool Large { get; set; }
+
+    string ScopeIcon => S.Scope.Type switch
+    {
+        ScopeType.Todos => Icons.Material.Outlined.LibraryBooks,
+        ScopeType.Colecao => Icons.Material.Outlined.Folder,
+        _ => Icons.Material.Outlined.Description,
+    };
+
+    async Task Key(KeyboardEventArgs e) { if (e.Key == "Enter" && !string.IsNullOrWhiteSpace(S.Question)) await S.AskAsync(); }
+
+    protected override void OnInitialized() => S.Changed += OnChanged;
+    void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => S.Changed -= OnChanged;
+}

@@ -1,0 +1,46 @@
+@* Painel do PDF: lateral no desktop, tela cheia no celular (CSS). No produto: PDF.js via JS interop. *@
+@implements IDisposable
+@inject AppState S
+
+@if (S.Pdf is not { } p) { return; }
+@{ var d = S.DocById(p.DocId); var cits = S.Answer?.Citations ?? []; }
+<div class="pdf-pane">
+    <div class="pdf-toolbar">
+        <MudIconButton Icon="@Icons.Material.Rounded.ArrowBack" Size="Size.Small" OnClick="S.ClosePdf" aria-label="Voltar às fontes" />
+        <div class="pdf-title">
+            <div class="t">@d.Title</div>
+            <div class="s">Página @p.Page de @d.Pages</div>
+        </div>
+        @if (p.CiteIndex is int i && cits.Count > 1)
+        {
+            <MudIconButton Icon="@Icons.Material.Rounded.ChevronLeft" Size="Size.Small" OnClick="() => S.MoveCitation(-1)" />
+            <span class="pager">@(i + 1)/@cits.Count</span>
+            <MudIconButton Icon="@Icons.Material.Rounded.ChevronRight" Size="Size.Small" OnClick="() => S.MoveCitation(1)" />
+        }
+        <MudTooltip Text="Abrir em nova aba">
+            <MudIconButton Icon="@Icons.Material.Rounded.OpenInNew" Size="Size.Small" OnClick="NewTab" />
+        </MudTooltip>
+    </div>
+    <div class="pdf-body">
+        <div class="pdf-page">
+            <div class="pdf-page-head"><span>@d.Title</span><span>@p.Page</span></div>
+            <p>@Filler(3)</p>
+            <p>@Filler(2) @if (!string.IsNullOrEmpty(p.Highlight)) { <mark>@p.Highlight</mark> } @Filler(2)</p>
+            <p>@Filler(4)</p>
+            <p>@Filler(3)</p>
+            <p>@Filler(2)</p>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Inject] ISnackbar Snackbar { get; set; } = default!;
+    static RenderFragment Filler(int n) => @<span class="filler">@string.Join(" ", Enumerable.Repeat("Lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore.", n))</span>;
+    void NewTab() => Snackbar.Add("No produto: abre /documents/{id}/pdf#page=N no visualizador do navegador.", Severity.Info);
+}
+
+@code {
+    protected override void OnInitialized() => S.Changed += OnChanged;
+    void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => S.Changed -= OnChanged;
+}

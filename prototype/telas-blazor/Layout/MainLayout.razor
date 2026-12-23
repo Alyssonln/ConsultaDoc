@@ -1,0 +1,103 @@
+﻿@inherits LayoutComponentBase
+@implements IDisposable
+@inject AppState S
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<MudThemeProvider Theme="_theme" />
+<MudPopoverProvider />
+<MudDialogProvider MaxWidth="MaxWidth.Small" FullWidth="true" CloseOnEscapeKey="true" />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="0" Dense="false" Class="appbar">
+        <div class="brand" @onclick="S.Reset">
+            <MudIcon Icon="@Icons.Material.Rounded.AutoStories" Color="Color.Primary" />
+            <span>ConsultaDoc</span>
+        </div>
+        <MudSpacer />
+        <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Outlined.FolderCopy"
+                   OnClick="() => _drawer = true" Class="mr-2">
+            Documentos <MudChip T="string" Size="Size.Small" Class="ml-2 count-chip">@S.Docs.Count</MudChip>
+        </MudButton>
+        @if (S.IsAdmin)
+        {
+            <MudChip T="string" Color="Color.Primary" Variant="Variant.Outlined" Icon="@Icons.Material.Rounded.AdminPanelSettings"
+                     OnClose="Logout">Administrador</MudChip>
+        }
+        else
+        {
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Outlined.Key" OnClick="Login">
+                Entrar como administrador
+            </MudButton>
+        }
+    </MudAppBar>
+
+    <MudDrawer @bind-Open="_drawer" Anchor="Anchor.End" Variant="DrawerVariant.Temporary" Width="440px" Elevation="2" Class="drawer">
+        <DocumentsPanel OnClose="() => _drawer = false" />
+    </MudDrawer>
+
+    <MudMainContent>
+        @if (S.Waking)
+        {
+            <div class="waking">
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Warning" Class="mr-2" />
+                Acordando o servidor… a primeira resposta pode levar até 1 minuto.
+            </div>
+        }
+        @Body
+    </MudMainContent>
+</MudLayout>
+
+<PrototypeBar />
+
+@code {
+    bool _drawer;
+
+    readonly MudTheme _theme = new()
+    {
+        PaletteLight = new PaletteLight
+        {
+            Primary = "#4f46e5",
+            Secondary = "#0ea5e9",
+            Background = "#f8fafc",
+            Surface = "#ffffff",
+            AppbarBackground = "#ffffffcc",
+            AppbarText = "#0f172a",
+            TextPrimary = "#0f172a",
+            TextSecondary = "#64748b",
+            LinesDefault = "#e2e8f0",
+            DrawerBackground = "#ffffff",
+            Success = "#16a34a",
+            Warning = "#d97706",
+            Error = "#dc2626",
+        },
+        LayoutProperties = new LayoutProperties { DefaultBorderRadius = "12px" },
+        Typography = new Typography
+        {
+            Default = new DefaultTypography { FontFamily = ["Inter", "system-ui", "Segoe UI", "sans-serif"] },
+        },
+    };
+
+    protected override void OnInitialized()
+    {
+        S.Changed += OnChanged;
+        _ = S.SimulateWakingAsync();
+    }
+
+    void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => S.Changed -= OnChanged;
+
+    async Task Login()
+    {
+        var dlg = await Dialogs.ShowAsync<LoginDialog>("Entrar como administrador");
+        var res = await dlg.Result;
+        if (res is { Canceled: false })
+        {
+            S.IsAdmin = true; S.Notify();
+            Snackbar.Add("Modo administrador ativo: você pode enviar, excluir e organizar documentos.", Severity.Success);
+        }
+    }
+
+    void Logout() { S.IsAdmin = false; S.Notify(); }
+}

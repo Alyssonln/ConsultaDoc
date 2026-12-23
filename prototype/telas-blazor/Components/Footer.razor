@@ -1,0 +1,13 @@
+@* Rodapé de observabilidade: modelo · tokens · tempo *@
+<div class="obs">
+    <MudIcon Icon="@Icons.Material.Outlined.Insights" Size="Size.Small" />
+    <span>@A.Modelo</span>
+    <span>·</span>
+    <span>@(A.Tokens is int t ? t.ToString("N0", new System.Globalization.CultureInfo("pt-BR")) + " tokens" : "tokens n/d")</span>
+    <span>·</span>
+    <span>@((A.Ms / 1000.0).ToString("0.0", new System.Globalization.CultureInfo("pt-BR"))) s</span>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Answer A { get; set; } = default!;
+}

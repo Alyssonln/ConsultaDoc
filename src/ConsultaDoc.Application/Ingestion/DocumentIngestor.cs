@@ -76,7 +76,7 @@ public sealed partial class DocumentIngestor(
                 throw new InvalidOperationException($"O provedor devolveu {vectors.Count} vetores para {batch.Length} trechos.");
 
             chunks.AddRange(batch.Zip(vectors, (draft, vector) =>
-                new Chunk(document.Id, draft.Page, draft.Order, draft.Text, vector.Vector.ToArray())));
+                new Chunk(document.Id, draft.Page, draft.Order, draft.Text, TermNormalizer.Normalize(draft.Text), vector.Vector.ToArray())));
         }
         return chunks;
     }

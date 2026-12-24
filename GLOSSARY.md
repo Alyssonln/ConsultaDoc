@@ -38,6 +38,10 @@ _Evite_: chat, conversa, mensagem
 O alvo de uma pergunta: todos os documentos, uma coleção ou um documento.
 _Evite_: filtro, contexto
 
+**Busca híbrida**:
+A procura dos trechos de uma pergunta por significado (proximidade dos vetores) e por palavra-chave (termos em comum), com as duas ordens fundidas numa só.
+_Evite_: busca semântica, busca textual
+
 **Pergunta sugerida** (`SuggestedQuestion`):
 Uma pergunta pronta, mantida pelo Administrador, oferecida ao Visitante na tela inicial para mostrar o que a base sabe responder.
 _Evite_: exemplo, atalho, FAQ

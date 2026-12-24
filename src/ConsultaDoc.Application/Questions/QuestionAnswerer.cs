@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ConsultaDoc.Application.Questions;
 
-/// <summary>Responde uma pergunta só com os trechos mais próximos dela, citando os que o LLM usou.</summary>
+/// <summary>Responde uma pergunta só com os trechos que a busca encontra, citando os que o LLM usou.</summary>
 public sealed partial class QuestionAnswerer(
     IEmbeddingGenerator<string, Embedding<float>> embeddings,
     IChunkSearch search,
@@ -16,7 +16,6 @@ public sealed partial class QuestionAnswerer(
     TimeProvider time,
     ILogger<QuestionAnswerer> logger)
 {
-    private const int ChunksPerQuestion = 8;
     private const string NoDocuments = "Não há documentos prontos neste escopo.";
 
     /// <summary>O último evento é sempre <see cref="AnswerEvent.Completed"/> ou <see cref="AnswerEvent.Failed"/>.</summary>
@@ -54,7 +53,7 @@ public sealed partial class QuestionAnswerer(
         }
 
         var vector = await embeddings.GenerateVectorAsync(EmbeddingInput.ForQuery(question), cancellationToken: ct);
-        var chunks = await search.FindNearestAsync(vector.ToArray(), scope, ChunksPerQuestion, ct);
+        var chunks = await search.FindAsync(question, vector.ToArray(), scope, ct);
         if (chunks.Count == 0)
         {
             // O escopo mudou depois da conferência. Sem trechos, o LLM responderia por conta própria.

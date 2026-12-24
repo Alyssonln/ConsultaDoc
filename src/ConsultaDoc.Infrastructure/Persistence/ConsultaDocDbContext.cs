@@ -1,6 +1,7 @@
 using ConsultaDoc.Application.Ingestion;
 using ConsultaDoc.Domain;
 using Microsoft.EntityFrameworkCore;
+using NpgsqlTypes;
 using Pgvector;
 
 namespace ConsultaDoc.Infrastructure.Persistence;
@@ -15,6 +16,7 @@ public sealed class ConsultaDocDbContext(DbContextOptions<ConsultaDocDbContext> 
     protected override void OnModelCreating(ModelBuilder model)
     {
         model.HasPostgresExtension("vector");
+        model.HasPostgresExtension("unaccent");
 
         model.Entity<Collection>().Property(c => c.Id).ValueGeneratedNever();
 
@@ -36,6 +38,12 @@ public sealed class ConsultaDocDbContext(DbContextOptions<ConsultaDocDbContext> 
                 .HasConversion(floats => new Vector(floats), vector => vector.ToArray())
                 .HasColumnType($"vector({EmbeddingOptions.DimensoesDoBanco})");
             chunk.HasIndex(c => c.Embedding).HasMethod("hnsw").HasOperators("vector_cosine_ops");
+
+            // A configuração pt_unaccent é criada na migração BuscaHibrida.
+            chunk.Property<NpgsqlTsVector>("SearchVector")
+                .HasComputedColumnSql("""to_tsvector('pt_unaccent', "NormalizedText")""", stored: true)
+                .IsRequired();
+            chunk.HasIndex("SearchVector").HasMethod("gin");
         });
 
         model.Entity<SuggestedQuestion>(question =>

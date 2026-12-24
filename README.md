@@ -60,3 +60,11 @@ dotnet test --solution ConsultaDoc.slnx
 - `ConsultaDoc.IntegrationTests`: a API via `WebApplicationFactory`, com Postgres e MinIO reais via Testcontainers (precisa de Docker) e a IA falsa (chat e embeddings).
 
 O CI do GitHub Actions roda o build e todos os testes em cada PR e push na `main`, sem segredos de IA.
+
+### Vetores reais
+
+Um teste da busca híbrida usa vetores do Gemini gravados em `tests/ConsultaDoc.IntegrationTests/Questions/vetores-reais.json`. Enquanto o arquivo não existe, o teste é pulado. Para gravá-lo, ou regravá-lo quando os textos de `VetoresReais.cs` mudarem, configure a chave do Gemini (veja "Segredos locais") e rode:
+
+```bash
+dotnet run --project tests/ConsultaDoc.IntegrationTests -- -explicit only -method "*Gravar_os_vetores_reais"
+```

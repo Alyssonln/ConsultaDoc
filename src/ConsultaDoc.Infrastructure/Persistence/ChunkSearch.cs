@@ -1,3 +1,4 @@
+using System.Globalization;
 using ConsultaDoc.Application.Ingestion;
 using ConsultaDoc.Application.Questions;
 using ConsultaDoc.Domain;
@@ -8,25 +9,67 @@ using Pgvector.EntityFrameworkCore;
 
 namespace ConsultaDoc.Infrastructure.Persistence;
 
-internal sealed class ChunkSearch(ConsultaDocDbContext db, IOptions<EmbeddingOptions> embedding) : IChunkSearch
+internal sealed class ChunkSearch(ConsultaDocDbContext db, IOptions<EmbeddingOptions> embedding, IOptions<SearchOptions> search)
+    : IChunkSearch
 {
     public Task<bool> HasSearchableDocumentsAsync(Scope scope, CancellationToken ct) => SearchableDocuments(scope).AnyAsync(ct);
 
-    public async Task<IReadOnlyList<FoundChunk>> FindNearestAsync(
-        float[] questionVector, Scope scope, int count, CancellationToken ct)
+    public async Task<IReadOnlyList<FoundChunk>> FindAsync(
+        string question, float[] questionVector, Scope scope, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await SetIndexParametersAsync(ct);
+        var byMeaning = await FindByMeaningAsync(questionVector, scope, ct);
+        var byKeyword = await FindByKeywordAsync(question, scope, ct);
+        return RankFusion.Fuse(byMeaning, byKeyword, search.Value);
+    }
+
+    // Sem a busca iterativa, o índice HNSW para nos primeiros candidatos e só depois aplica o filtro: um escopo pequeno
+    // poderia ficar sem nenhum trecho. O "true" faz o papel do SET LOCAL, que não aceita parâmetros: vale só nesta transação.
+    private Task SetIndexParametersAsync(CancellationToken ct)
+    {
+        var efSearch = search.Value.HnswEfSearch.ToString(CultureInfo.InvariantCulture);
+        var maxScanTuples = search.Value.HnswMaxScanTuples.ToString(CultureInfo.InvariantCulture);
+        return db.Database.ExecuteSqlAsync($"""
+            SELECT set_config('hnsw.iterative_scan', 'strict_order', true),
+                   set_config('hnsw.ef_search', {efSearch}, true),
+                   set_config('hnsw.max_scan_tuples', {maxScanTuples}, true)
+            """, ct);
+    }
+
+    private Task<List<FoundChunk>> FindByMeaningAsync(float[] questionVector, Scope scope, CancellationToken ct)
     {
         var vector = new Vector(questionVector); // o conversor da coluna não vale para o parâmetro
-
-        // Sem isto, o índice HNSW para nos primeiros candidatos e só depois aplica o filtro: um escopo pequeno
-        // poderia ficar sem nenhum trecho.
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        await db.Database.ExecuteSqlAsync($"SET LOCAL hnsw.iterative_scan = strict_order", ct);
-        return await (
+        return (
             from chunk in db.Chunks
             join document in SearchableDocuments(scope) on chunk.DocumentId equals document.Id
             orderby chunk.Embedding.CosineDistance(vector)
-            select new FoundChunk(document.Id, document.Title, chunk.Page, chunk.Text))
-            .Take(count)
+            select new FoundChunk(chunk.Id, document.Id, document.Title, chunk.Page, chunk.Text))
+            .Take(search.Value.Candidatos)
+            .ToListAsync(ct);
+    }
+
+    private Task<List<FoundChunk>> FindByKeywordAsync(string question, Scope scope, CancellationToken ct)
+    {
+        // websearch_to_tsquery aceita qualquer texto sem erro de sintaxe, mas exige todos os termos, o que uma pergunta
+        // inteira quase nunca cumpre: aqui basta um (OU), mesmo nas partes de um termo composto (<->). Sem tirar o "!",
+        // um "-termo" casaria com quase todos os trechos.
+        var matches = db.Database.SqlQuery<KeywordMatch>($"""
+            SELECT c."Id", ts_rank_cd(c."SearchVector", q.query) AS "Rank"
+            FROM "Chunks" c
+            CROSS JOIN (
+                SELECT regexp_replace(replace(
+                    websearch_to_tsquery('pt_unaccent', {TermNormalizer.NormalizeQuestion(question)})::text,
+                    '!', ''), ' (&|<->|<[0-9]+>) ', ' | ', 'g')::tsquery AS query) q
+            WHERE c."SearchVector" @@ q.query
+            """);
+        return (
+            from match in matches
+            join chunk in db.Chunks on match.Id equals chunk.Id
+            join document in SearchableDocuments(scope) on chunk.DocumentId equals document.Id
+            orderby match.Rank descending, chunk.Id
+            select new FoundChunk(chunk.Id, document.Id, document.Title, chunk.Page, chunk.Text))
+            .Take(search.Value.Candidatos)
             .ToListAsync(ct);
     }
 
@@ -43,4 +86,6 @@ internal sealed class ChunkSearch(ConsultaDocDbContext db, IOptions<EmbeddingOpt
             _ => throw new InvalidOperationException($"Escopo desconhecido: {scope}."),
         };
     }
+
+    private sealed record KeywordMatch(Guid Id, float Rank);
 }

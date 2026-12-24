@@ -56,6 +56,9 @@ public static class DependencyInjection
         services.AddScoped<DocumentUploader>();
         services.AddScoped<DocumentIngestor>();
         services.AddSingleton<IngestionQueue>();
+        services.AddOptions<SearchOptions>().BindConfiguration(SearchOptions.Section)
+            .Validate(options => options.IsValid, $"Os parâmetros em '{SearchOptions.Section}' são inválidos.")
+            .ValidateOnStart();
         services.AddScoped<IChunkSearch, ChunkSearch>();
         services.AddScoped<QuestionAnswerer>();
         services.AddScoped<ISuggestedQuestionRepository, SuggestedQuestionRepository>();

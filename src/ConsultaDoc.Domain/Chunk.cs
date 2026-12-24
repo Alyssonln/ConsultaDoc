@@ -5,13 +5,14 @@ public sealed class Chunk
 {
     private Chunk() { } // EF Core
 
-    public Chunk(Guid documentId, int page, int order, string text, float[] embedding)
+    public Chunk(Guid documentId, int page, int order, string text, string normalizedText, float[] embedding)
     {
         Id = Guid.CreateVersion7();
         DocumentId = documentId;
         Page = page;
         Order = order;
         Text = text;
+        NormalizedText = normalizedText;
         Embedding = embedding;
     }
 
@@ -25,5 +26,9 @@ public sealed class Chunk
     public int Order { get; private set; }
 
     public string Text { get; private set; } = "";
+
+    /// <summary>O texto com siglas e números de artigo escritos de um jeito só. Serve apenas à busca por palavra-chave.</summary>
+    public string NormalizedText { get; private set; } = "";
+
     public float[] Embedding { get; private set; } = [];
 }

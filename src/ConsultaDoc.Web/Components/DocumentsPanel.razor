@@ -1,0 +1,139 @@
+@implements IDisposable
+@inject DocumentsState Documents
+@inject DocumentsApi Api
+@inject AdminSession Session
+@inject ISnackbar Snackbar
+
+<div class="docs-panel">
+    <div class="docs-head">
+        <MudText Typo="Typo.h6">Documentos</MudText>
+        <MudSpacer />
+        <MudIconButton Icon="@Icons.Material.Rounded.Close" OnClick="OnClose" aria-label="Fechar" />
+    </div>
+
+    @if (Session.IsAdministrator)
+    {
+        <MudFileUpload T="IBrowserFile" @ref="_upload" Accept=".pdf" FilesChanged="UploadAsync" Disabled="_uploading">
+            <CustomContent Context="upload">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false" Disabled="_uploading"
+                           StartIcon="@Icons.Material.Rounded.UploadFile" OnClick="upload.OpenFilePickerAsync">
+                    @(_uploading ? "Enviando…" : "Enviar PDF")
+                </MudButton>
+            </CustomContent>
+        </MudFileUpload>
+        <MudText Typo="Typo.caption" Color="Color.Secondary">PDF com texto, até @DocumentsApi.MaxMegabytes MB e @DocumentsApi.MaxPages páginas.</MudText>
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Info" Variant="Variant.Text" Dense="true" Class="my-2">
+            Só o administrador envia, exclui e organiza os documentos.
+        </MudAlert>
+    }
+
+    @if (Documents.LoadFailed)
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense="true" Class="my-2">
+            Não foi possível atualizar os documentos.
+            <MudButton Size="Size.Small" Color="Color.Error" OnClick="Documents.RefreshAsync">Tentar de novo</MudButton>
+        </MudAlert>
+    }
+
+    @if (Documents.Items is { Count: 0 })
+    {
+        <div class="docs-empty">Nenhum documento na base ainda.</div>
+    }
+    else if (Documents.Items is null && !Documents.LoadFailed)
+    {
+        <MudSkeleton Height="56px" /><MudSkeleton Height="56px" />
+    }
+
+    @foreach (var document in Documents.Items ?? [])
+    {
+        <div class="doc-row" @key="document.Id">
+            <MudIcon Icon="@Icons.Material.Outlined.PictureAsPdf" Color="Color.Secondary" />
+            <div class="doc-main">
+                <div class="doc-title">@document.Titulo</div>
+                <div class="doc-meta">
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@ColorOf(document.Status)" Class="ma-0">
+                        @if (document.Status == DocumentStatus.Processando)
+                        {
+                            <MudProgressCircular Indeterminate="true" Class="mr-1" Style="width:12px;height:12px" />
+                        }
+                        @document.Status
+                    </MudChip>
+                    <span>@document.Paginas @(document.Paginas == 1 ? "página" : "páginas")</span>
+                </div>
+                @if (document.Erro is not null)
+                {
+                    <div class="doc-error">@document.Erro</div>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private MudFileUpload<IBrowserFile>? _upload;
+    private bool _uploading;
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Documents.Changed += Rerender;
+        Session.Changed += Rerender;
+    }
+
+    private static Color ColorOf(DocumentStatus status) => status switch
+    {
+        DocumentStatus.Pronto => Color.Success,
+        DocumentStatus.Processando => Color.Warning,
+        _ => Color.Error,
+    };
+
+    private async Task UploadAsync(IBrowserFile? file)
+    {
+        if (file is null || Session.Key is not { } key)
+            return;
+
+        _uploading = true;
+        try
+        {
+            var outcome = await Api.UploadAsync(file, key);
+            switch (outcome.Status)
+            {
+                case UploadStatus.Accepted:
+                    Snackbar.Add($"“{file.Name}” enviado. Processando em segundo plano…", Severity.Normal);
+                    await Documents.TrackUploadAsync(outcome.Document!);
+                    break;
+                case UploadStatus.InvalidKey:
+                    Snackbar.Add("Chave de administrador inválida. Entre de novo.", Severity.Error);
+                    await Session.SignOutAsync();
+                    break;
+                default:
+                    Snackbar.Add(outcome.Message!, Severity.Error);
+                    break;
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException)
+        {
+            Snackbar.Add("O envio falhou. Confira a conexão e tente de novo.", Severity.Error);
+        }
+        finally
+        {
+            _uploading = false;
+        }
+
+        // Permite escolher o mesmo arquivo outra vez.
+        if (_upload is not null)
+            await _upload.ClearAsync();
+    }
+
+    private void Rerender() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Documents.Changed -= Rerender;
+        Session.Changed -= Rerender;
+    }
+}

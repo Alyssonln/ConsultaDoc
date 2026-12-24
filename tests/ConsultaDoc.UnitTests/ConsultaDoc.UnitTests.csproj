@@ -9,6 +9,7 @@
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\src\ConsultaDoc.Application\ConsultaDoc.Application.csproj" />
     <ProjectReference Include="..\..\src\ConsultaDoc.Web\ConsultaDoc.Web.csproj" />
   </ItemGroup>
   <ItemGroup>

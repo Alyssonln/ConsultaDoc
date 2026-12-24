@@ -1,8 +1,17 @@
+using ConsultaDoc.Api.Documents;
+using ConsultaDoc.Api.Security;
 using ConsultaDoc.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddProblemDetails();
+
+// Toda escrita exige a chave de administrador.
+builder.Services.AddAuthentication(AdminKeyAuthentication.SchemeName)
+    .AddScheme<AdminKeyOptions, AdminKeyAuthentication>(AdminKeyAuthentication.SchemeName,
+        options => options.Key = builder.Configuration[AdminKeyAuthentication.ConfigurationKey]);
+builder.Services.AddAuthorization();
 
 // CORS: só a origem de produção do front (configurada) e, em desenvolvimento, localhost em qualquer porta.
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
@@ -16,9 +25,15 @@ builder.Services.AddCors(cors => cors.AddDefaultPolicy(policy => policy
 
 var app = builder.Build();
 
+// Fora de Development, um erro inesperado vira um problem+json sem detalhes internos.
+if (!isDevelopment)
+    app.UseExceptionHandler();
 app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapHealthChecks("/health");
+app.MapDocuments();
 
 app.Run();
 

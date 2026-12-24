@@ -12,5 +12,15 @@ html, body { font-family: Inter, system-ui, "Segoe UI", sans-serif; background: 
                background: #fffbeb; color: #b45309; border-bottom: 1px solid #fde68a; }
 .wake-banner.failed { background: #fef2f2; color: #b91c1c; border-bottom-color: #fecaca; }
 
+/* gaveta "Documentos" */
+.docs-panel { padding: 16px 20px; overflow-y: auto; }
+.docs-head { display: flex; align-items: center; margin-bottom: 8px; }
+.docs-empty { padding: 24px 0; text-align: center; color: var(--mud-palette-text-secondary); }
+.doc-row { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--mud-palette-lines-default); }
+.doc-main { flex: 1; min-width: 0; }
+.doc-title { font-weight: 500; overflow-wrap: anywhere; }
+.doc-meta { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 13px; color: var(--mud-palette-text-secondary); }
+.doc-error { margin-top: 4px; font-size: 13px; color: var(--mud-palette-error); }
+
 #blazor-error-ui { color-scheme: light only; background: lightyellow; bottom: 0; box-shadow: 0 -1px 2px rgba(0,0,0,.2); display: none; left: 0; padding: .6rem 1.25rem .7rem; position: fixed; width: 100%; z-index: 3000; }
 #blazor-error-ui .dismiss { cursor: pointer; position: absolute; right: .75rem; top: .5rem; }

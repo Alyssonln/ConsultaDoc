@@ -1,7 +1,14 @@
 @inherits LayoutComponentBase
+@implements IDisposable
+@inject DocumentsState Documents
+@inject AdminSession Session
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
 
 <MudThemeProvider Theme="_theme" />
 <MudPopoverProvider />
+<MudDialogProvider MaxWidth="MaxWidth.ExtraSmall" FullWidth="true" CloseOnEscapeKey="true" />
+<MudSnackbarProvider />
 
 <MudLayout>
     <MudAppBar Elevation="0" Class="appbar">
@@ -9,14 +16,70 @@
             <MudIcon Icon="@Icons.Material.Rounded.AutoStories" Color="Color.Primary" />
             <span>ConsultaDoc</span>
         </div>
+        <MudSpacer />
+        <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.FolderCopy" OnClick="OpenDrawerAsync">
+            Documentos@(Documents.Items is { } items ? $" ({items.Count})" : "")
+        </MudButton>
+        @if (Session.IsAdministrator)
+        {
+            <MudChip T="string" Class="admin-chip" Color="Color.Primary" Variant="Variant.Outlined"
+                     Icon="@Icons.Material.Rounded.AdminPanelSettings" OnClose="Session.SignOutAsync">Administrador</MudChip>
+        }
+        else
+        {
+            <MudButton Class="ml-2" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Outlined.Key" OnClick="SignInAsync">
+                Entrar como administrador
+            </MudButton>
+        }
     </MudAppBar>
 
+    <MudDrawer @bind-Open="_drawerOpen" Anchor="Anchor.End" Variant="DrawerVariant.Temporary" Width="min(440px, 100vw)" Elevation="2">
+        <DocumentsPanel OnClose="() => _drawerOpen = false" />
+    </MudDrawer>
+
     <MudMainContent>
-        <ServerWakeBanner />
+        <ServerWakeBanner OnAwake="Documents.RefreshAsync" />
         @Body
     </MudMainContent>
 </MudLayout>
 
 @code {
     private readonly MudTheme _theme = Theme.Create();
+    private bool _drawerOpen;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Documents.Changed += Rerender;
+        Documents.Finished += NotifyFinished;
+        Session.Changed += Rerender;
+        await Session.RestoreAsync();
+    }
+
+    private Task OpenDrawerAsync()
+    {
+        _drawerOpen = true;
+        return Documents.RefreshAsync();
+    }
+
+    private Task SignInAsync() => Dialogs.ShowAsync<LoginDialog>("Entrar como administrador");
+
+    // Só o Administrador acompanha a ingestão; para o Visitante seria ruído.
+    private void NotifyFinished(DocumentItem document)
+    {
+        if (!Session.IsAdministrator)
+            return;
+        if (document.Status == DocumentStatus.Pronto)
+            Snackbar.Add($"“{document.Titulo}” está pronto para perguntas.", Severity.Success);
+        else
+            Snackbar.Add($"“{document.Titulo}” deu erro: {document.Erro}", Severity.Error);
+    }
+
+    private void Rerender() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Documents.Changed -= Rerender;
+        Documents.Finished -= NotifyFinished;
+        Session.Changed -= Rerender;
+    }
 }

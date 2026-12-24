@@ -10,6 +10,7 @@ public static class Theme
         PaletteLight = new PaletteLight
         {
             Primary = "#4f46e5",
+            Secondary = "#64748b", // cinza: o padrão do MudBlazor é rosa
             Background = "#f8fafc",
             Surface = "#ffffff",
             AppbarBackground = "#ffffffcc",

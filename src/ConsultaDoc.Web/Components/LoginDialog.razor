@@ -1,0 +1,44 @@
+@inject AdminSession Session
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mb-4" Color="Color.Secondary">
+            Só o administrador envia, exclui e organiza os documentos. Visitantes apenas perguntam.
+        </MudText>
+        <MudTextField @bind-Value="_key" Label="Chave de administrador" InputType="InputType.Password" Variant="Variant.Outlined"
+                      Immediate="true" AutoFocus="true" ReadOnly="_checking" OnKeyDown="SubmitOnEnterAsync"
+                      Error="_error is not null" ErrorText="@_error" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()">Cancelar</MudButton>
+        <MudButton Class="login-submit" Color="Color.Primary" Variant="Variant.Filled" DropShadow="false"
+                   Disabled="!CanSubmit" OnClick="SubmitAsync">Entrar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private string _key = "";
+    private string? _error;
+    private bool _checking;
+
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+
+    private bool CanSubmit => !_checking && !string.IsNullOrWhiteSpace(_key);
+
+    private Task SubmitOnEnterAsync(KeyboardEventArgs e) => e.Key == "Enter" && CanSubmit ? SubmitAsync() : Task.CompletedTask;
+
+    private async Task SubmitAsync()
+    {
+        _checking = true;
+        _error = null;
+        var result = await Session.SignInAsync(_key.Trim());
+        _checking = false;
+
+        if (result == SignInResult.Ok)
+            Dialog.Close();
+        else
+            _error = result == SignInResult.InvalidKey
+                ? "Chave de administrador inválida."
+                : "O servidor não respondeu. Tente de novo.";
+    }
+}

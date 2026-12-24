@@ -31,6 +31,9 @@
     private readonly CancellationTokenSource _disposal = new();
     private WakeState _state = WakeState.Waking;
 
+    /// <summary>O servidor respondeu.</summary>
+    [Parameter] public EventCallback OnAwake { get; set; }
+
     protected override async Task OnInitializedAsync()
     {
         using var deadline = new CancellationTokenSource(WakeLimit, Time);
@@ -47,7 +50,9 @@
             // Cancelado pelo prazo de 90 s, ou porque a página saiu (aí não há o que mostrar).
             if (!_disposal.IsCancellationRequested)
                 _state = WakeState.GaveUp;
+            return;
         }
+        await OnAwake.InvokeAsync();
     }
 
     // Enquanto o Render acorda, /health pode recusar a conexão ou responder 502/503: tenta de novo.

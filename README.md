@@ -26,6 +26,25 @@ O AppHost do .NET Aspire sobe, com esse único comando:
 
 A imagem oficial `minio/minio` saiu do Docker Hub, então o AppHost usa a build comunitária `pgsty/minio`, com a tag fixada.
 
+### Segredos locais
+
+Para os documentos ficarem Prontos, a API precisa de uma chave do Gemini (o nível gratuito basta), guardada em User Secrets:
+
+```bash
+dotnet user-secrets set "IA:Embedding:Chave" "<sua chave>" --project src/ConsultaDoc.Api
+```
+
+A chave de administrador é gerada na primeira execução. Para enviar PDFs, copie o valor do parâmetro `admin-key` no Aspire Dashboard e use "Entrar como administrador" no front.
+
+## Migrações do banco
+
+A API aplica as migrações ao subir pelo AppHost. Para criar uma nova:
+
+```bash
+dotnet tool restore
+dotnet ef migrations add <Nome> --project src/ConsultaDoc.Infrastructure --startup-project src/ConsultaDoc.Infrastructure --output-dir Persistence/Migrations
+```
+
 ## Testes
 
 ```bash
@@ -33,6 +52,6 @@ dotnet test --solution ConsultaDoc.slnx
 ```
 
 - `ConsultaDoc.UnitTests`: lógica pura e componentes Blazor (bUnit).
-- `ConsultaDoc.IntegrationTests`: a API via `WebApplicationFactory`, com Postgres real via Testcontainers (precisa de Docker).
+- `ConsultaDoc.IntegrationTests`: a API via `WebApplicationFactory`, com Postgres e MinIO reais via Testcontainers (precisa de Docker) e embeddings falsos.
 
 O CI do GitHub Actions roda o build e todos os testes em cada PR e push na `main`, sem segredos de IA.

@@ -13,5 +13,6 @@ public static class ServiceCollectionExtensions
         .AddScoped<DocumentsState>()
         .AddScoped<QuestionsApi>()
         .AddScoped<QuestionState>()
+        .AddScoped<SuggestedQuestions>()
         .AddScoped<AdminSession>();
 }

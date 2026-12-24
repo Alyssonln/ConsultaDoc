@@ -70,6 +70,11 @@
             </div>
         </div>
     }
+
+    @if (Session.IsAdministrator)
+    {
+        <SuggestedQuestionsEditor />
+    }
 </div>
 
 @code {

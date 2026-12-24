@@ -1,6 +1,8 @@
 @page "/"
 @implements IDisposable
 @inject QuestionState Questions
+@inject SuggestedQuestions Suggestions
+@inject DocumentsState Documents
 
 <PageTitle>ConsultaDoc</PageTitle>
 
@@ -10,6 +12,17 @@
         <h1>O que você quer saber?</h1>
         <p>As respostas vêm só dos documentos da base, com o documento e a página de cada informação.</p>
         <QuestionBox Questions="Questions" />
+        <div class="home-suggestions">
+            @foreach (var item in Suggestions.Items)
+            {
+                <button type="button" class="suggestion" @key="item.Id" @onclick="() => Questions.AskAsync(item.Texto)">@item.Texto</button>
+            }
+        </div>
+        @if (Documents.Items is { } documents)
+        {
+            var ready = documents.Count(d => d.Status == DocumentStatus.Pronto);
+            <div class="home-stats">@ready @(ready == 1 ? "documento pronto" : "documentos prontos")</div>
+        }
     </main>
 }
 else
@@ -26,9 +39,19 @@ else
 @code {
     private SourcesPanel? _sources;
 
-    protected override void OnInitialized() => Questions.Changed += Rerender;
+    protected override void OnInitialized()
+    {
+        Questions.Changed += Rerender;
+        Suggestions.Changed += Rerender;
+        Documents.Changed += Rerender;
+    }
 
     private void Rerender() => InvokeAsync(StateHasChanged);
 
-    public void Dispose() => Questions.Changed -= Rerender;
+    public void Dispose()
+    {
+        Questions.Changed -= Rerender;
+        Suggestions.Changed -= Rerender;
+        Documents.Changed -= Rerender;
+    }
 }

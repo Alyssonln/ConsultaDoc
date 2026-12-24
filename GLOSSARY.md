@@ -38,7 +38,7 @@ _Evite_: chat, conversa, mensagem
 O alvo de uma pergunta: todos os documentos, uma coleção ou um documento.
 _Evite_: filtro, contexto
 
-**Pergunta sugerida**:
+**Pergunta sugerida** (`SuggestedQuestion`):
 Uma pergunta pronta, mantida pelo Administrador, oferecida ao Visitante na tela inicial para mostrar o que a base sabe responder.
 _Evite_: exemplo, atalho, FAQ
 
@@ -52,7 +52,7 @@ _Evite_: fonte, referência
 ## Papéis
 
 **Administrador**:
-O dono da base, o único que pode enviar e excluir documentos e criar, editar ou excluir coleções.
+O dono da base, o único que pode enviar e excluir documentos e criar, editar ou excluir coleções, e que mantém as perguntas sugeridas.
 _Evite_: admin, dono, usuário
 
 **Visitante**:

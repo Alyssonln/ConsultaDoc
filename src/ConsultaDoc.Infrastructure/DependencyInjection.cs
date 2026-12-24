@@ -57,6 +57,7 @@ public static class DependencyInjection
         services.AddSingleton<IngestionQueue>();
         services.AddScoped<IChunkSearch, ChunkSearch>();
         services.AddScoped<QuestionAnswerer>();
+        services.AddScoped<ISuggestedQuestionRepository, SuggestedQuestionRepository>();
 
         if (configuration.GetValue<bool>(EnvironmentPreparation.EnabledKey))
             services.AddHostedService<EnvironmentPreparation>();

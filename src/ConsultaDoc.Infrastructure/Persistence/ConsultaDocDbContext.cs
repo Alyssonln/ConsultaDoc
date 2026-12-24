@@ -9,6 +9,7 @@ public sealed class ConsultaDocDbContext(DbContextOptions<ConsultaDocDbContext> 
 {
     public DbSet<Document> Documents => Set<Document>();
     public DbSet<Chunk> Chunks => Set<Chunk>();
+    public DbSet<SuggestedQuestion> SuggestedQuestions => Set<SuggestedQuestion>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -31,6 +32,20 @@ public sealed class ConsultaDocDbContext(DbContextOptions<ConsultaDocDbContext> 
                 .HasConversion(floats => new Vector(floats), vector => vector.ToArray())
                 .HasColumnType($"vector({EmbeddingOptions.DimensoesDoBanco})");
             chunk.HasIndex(c => c.Embedding).HasMethod("hnsw").HasOperators("vector_cosine_ops");
+        });
+
+        model.Entity<SuggestedQuestion>(question =>
+        {
+            question.Property(q => q.Id).ValueGeneratedNever();
+
+            // A lista inicial, para o tema da demo. Os ids fixos vêm antes de qualquer UUID v7 novo.
+            question.HasData(
+                Initial(1, "Como implementar RAG em .NET?"),
+                Initial(2, "O que é a interface IChatClient e para que ela serve?"),
+                Initial(3, "O que é HNSW e por que ele é usado na busca vetorial?"),
+                Initial(4, "Qual estratégia de busca é recomendada para RAG: busca híbrida, HyDE ou reescrita de consulta?"));
+
+            static object Initial(int order, string text) => new { Id = new Guid($"00000000-0000-7000-8000-{order:D12}"), Text = text };
         });
     }
 }

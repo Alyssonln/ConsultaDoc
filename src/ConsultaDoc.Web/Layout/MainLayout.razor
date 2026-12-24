@@ -1,6 +1,7 @@
 @inherits LayoutComponentBase
 @implements IDisposable
 @inject DocumentsState Documents
+@inject SuggestedQuestions Suggestions
 @inject AdminSession Session
 @inject IDialogService Dialogs
 @inject ISnackbar Snackbar
@@ -38,7 +39,7 @@
     </MudDrawer>
 
     <MudMainContent>
-        <ServerWakeBanner OnAwake="Documents.RefreshAsync" />
+        <ServerWakeBanner OnAwake="RefreshAsync" />
         @Body
     </MudMainContent>
 </MudLayout>
@@ -58,8 +59,10 @@
     private Task OpenDrawerAsync()
     {
         _drawerOpen = true;
-        return Documents.RefreshAsync();
+        return RefreshAsync();
     }
+
+    private Task RefreshAsync() => Task.WhenAll(Documents.RefreshAsync(), Suggestions.RefreshAsync());
 
     private Task SignInAsync() => Dialogs.ShowAsync<LoginDialog>("Entrar como administrador");
 

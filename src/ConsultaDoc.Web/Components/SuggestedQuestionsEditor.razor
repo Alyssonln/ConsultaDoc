@@ -1,0 +1,64 @@
+@implements IDisposable
+@inject SuggestedQuestions Suggestions
+@inject AdminSession Session
+@inject ISnackbar Snackbar
+
+<section class="suggestions">
+    <MudText Typo="Typo.subtitle2">Perguntas sugeridas na tela inicial</MudText>
+    <MudText Typo="Typo.caption" Color="Color.Secondary">Ajuste quando trocar o tema da base.</MudText>
+
+    @foreach (var item in Suggestions.Items)
+    {
+        <div class="suggestion-row" @key="item.Id">
+            <span>@item.Texto</span>
+            <MudIconButton Icon="@Icons.Material.Rounded.Close" Size="Size.Small" Disabled="_saving"
+                           OnClick="() => RemoveAsync(item)" aria-label="@($"Remover “{item.Texto}”")" />
+        </div>
+    }
+
+    <form class="suggestion-add" @onsubmit="AddAsync">
+        <input @bind="_text" @bind:event="oninput" placeholder="Nova pergunta sugerida" aria-label="Nova pergunta sugerida" autocomplete="off" />
+        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Outlined" Disabled="_saving || string.IsNullOrWhiteSpace(_text)">Adicionar</MudButton>
+    </form>
+</section>
+
+@code {
+    private string _text = "";
+    private bool _saving;
+
+    protected override void OnInitialized() => Suggestions.Changed += Rerender;
+
+    private async Task AddAsync()
+    {
+        var text = _text;
+        if (!string.IsNullOrWhiteSpace(text) && await SaveAsync(key => Suggestions.AddAsync(text.Trim(), key)) && _text == text)
+            _text = ""; // o que foi digitado durante o salvamento fica
+    }
+
+    private Task RemoveAsync(SuggestedQuestionItem item) => SaveAsync(key => Suggestions.RemoveAsync(item.Id, key));
+
+    private async Task<bool> SaveAsync(Func<string, Task<SuggestionEditStatus>> edit)
+    {
+        if (_saving || Session.Key is not { } key)
+            return false;
+
+        _saving = true;
+        var status = await edit(key);
+        _saving = false;
+
+        if (status == SuggestionEditStatus.InvalidKey)
+        {
+            Snackbar.Add("Chave de administrador inválida. Entre de novo.", Severity.Error);
+            await Session.SignOutAsync();
+        }
+        else if (status == SuggestionEditStatus.Failed)
+        {
+            Snackbar.Add("Não foi possível salvar as perguntas sugeridas. Tente de novo.", Severity.Error);
+        }
+        return status == SuggestionEditStatus.Saved;
+    }
+
+    private void Rerender() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Suggestions.Changed -= Rerender;
+}

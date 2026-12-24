@@ -103,6 +103,42 @@ namespace ConsultaDoc.Infrastructure.Persistence.Migrations
                     b.ToTable("Documents");
                 });
 
+            modelBuilder.Entity("ConsultaDoc.Domain.SuggestedQuestion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SuggestedQuestions");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8000-000000000001"),
+                            Text = "Como implementar RAG em .NET?"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8000-000000000002"),
+                            Text = "O que é a interface IChatClient e para que ela serve?"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8000-000000000003"),
+                            Text = "O que é HNSW e por que ele é usado na busca vetorial?"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8000-000000000004"),
+                            Text = "Qual estratégia de busca é recomendada para RAG: busca híbrida, HyDE ou reescrita de consulta?"
+                        });
+                });
+
             modelBuilder.Entity("ConsultaDoc.Domain.Chunk", b =>
                 {
                     b.HasOne("ConsultaDoc.Domain.Document", null)

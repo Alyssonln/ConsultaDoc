@@ -100,6 +100,28 @@ public sealed class BuscaHibridaTests(BaseFixture fixture) : IAsyncDisposable
         Assert.Contains("pagina 20 ", await PromptDe(pergunta));
     }
 
+    // Palavras comuns da pergunta, repetidas em muitos trechos, não podem tirar a sigla dos candidatos.
+    [Fact]
+    public async Task Acha_a_sigla_mesmo_com_muitos_trechos_que_repetem_as_outras_palavras()
+    {
+        await Enviar("Normas", [.. Enumerable.Range(1, 41).Select(n => new[]
+            { $"Texto da pagina {n} do manual, longo o bastante para virar um trecho.", n == 41 ? "Vale a NR 12 aqui." : "A norma exige cuidado e exige treino." })]);
+        const string pergunta = "O que a NR-12 exige?";
+        Afastar(pergunta, "NR 12");
+
+        Assert.Contains("NR 12", await PromptDe(pergunta));
+    }
+
+    [Fact]
+    public async Task Sem_a_sigla_no_escopo_valem_as_outras_palavras()
+    {
+        await EnviarManualCom("As prensas ficam no galpao.", pagina: 20);
+        const string pergunta = "O que a NR-12 fala de prensas?";
+        Afastar(pergunta, "prensas");
+
+        Assert.Contains("prensas ficam", await PromptDe(pergunta));
+    }
+
     [Fact]
     public async Task A_busca_por_palavra_chave_respeita_o_escopo()
     {

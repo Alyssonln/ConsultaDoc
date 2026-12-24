@@ -49,19 +49,34 @@ internal sealed class ChunkSearch(ConsultaDocDbContext db, IOptions<EmbeddingOpt
             .ToListAsync(ct);
     }
 
-    private Task<List<FoundChunk>> FindByKeywordAsync(string question, Scope scope, CancellationToken ct)
+    private async Task<List<FoundChunk>> FindByKeywordAsync(string question, Scope scope, CancellationToken ct)
+    {
+        var terms = TermNormalizer.NormalizeQuestion(question);
+
+        // O ts_rank_cd não dá mais peso a termos raros: numa pergunta como "o que a NR-12 exige?", os trechos que só
+        // repetem "exige" passariam na frente. Se o escopo tem o código, só entram os trechos com ele.
+        var codes = TermNormalizer.FindCodes(terms);
+        if (codes.Count > 0 && await MatchAsync(string.Join(' ', codes), terms, scope, ct) is { Count: > 0 } withCode)
+            return withCode;
+        return await MatchAsync(terms, terms, scope, ct);
+    }
+
+    /// <summary>Os trechos com algum termo de <paramref name="required"/>, ordenados pelos termos de <paramref name="ranking"/>.</summary>
+    private Task<List<FoundChunk>> MatchAsync(string required, string ranking, Scope scope, CancellationToken ct)
     {
         // websearch_to_tsquery aceita qualquer texto sem erro de sintaxe, mas exige todos os termos, o que uma pergunta
         // inteira quase nunca cumpre: aqui basta um (OU), mesmo nas partes de um termo composto (<->). Sem tirar o "!",
         // um "-termo" casaria com quase todos os trechos.
         var matches = db.Database.SqlQuery<KeywordMatch>($"""
-            SELECT c."Id", ts_rank_cd(c."SearchVector", q.query) AS "Rank"
+            SELECT c."Id", ts_rank_cd(c."SearchVector", q.ranking) AS "Rank"
             FROM "Chunks" c
             CROSS JOIN (
-                SELECT regexp_replace(replace(
-                    websearch_to_tsquery('pt_unaccent', {TermNormalizer.NormalizeQuestion(question)})::text,
-                    '!', ''), ' (&|<->|<[0-9]+>) ', ' | ', 'g')::tsquery AS query) q
-            WHERE c."SearchVector" @@ q.query
+                SELECT
+                    regexp_replace(replace(websearch_to_tsquery('pt_unaccent', {required})::text,
+                        '!', ''), ' (&|<->|<[0-9]+>) ', ' | ', 'g')::tsquery AS required,
+                    regexp_replace(replace(websearch_to_tsquery('pt_unaccent', {ranking})::text,
+                        '!', ''), ' (&|<->|<[0-9]+>) ', ' | ', 'g')::tsquery AS ranking) q
+            WHERE c."SearchVector" @@ q.required
             """);
         return (
             from match in matches

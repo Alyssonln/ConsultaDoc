@@ -64,6 +64,13 @@ public sealed class TermNormalizerTests
         Assert.Equal(normalizada, TermNormalizer.NormalizeQuestion(pergunta));
 
     [Theory]
+    [InlineData("O que a NR-12 e o GPT-4o exigem no artigo 5 de 2024?", "nr12 gpt4o")]
+    [InlineData("o que diz a iso 9001?", "iso9001")]
+    [InlineData("O que é RAG?", "")]
+    public void Os_codigos_misturam_letras_e_numeros(string pergunta, string codigos) =>
+        Assert.Equal(codigos, string.Join(' ', TermNormalizer.FindCodes(TermNormalizer.NormalizeQuestion(pergunta))));
+
+    [Theory]
     [InlineData("em 2024")]
     [InlineData("EM 2024")]
     [InlineData("a Lei 8.666")]

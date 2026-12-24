@@ -10,6 +10,8 @@ namespace ConsultaDoc.Application.Ingestion;
 /// </summary>
 public static partial class TermNormalizer
 {
+    private const string NotCommonWord = @"(?!(?i:DE|D[AO]S?|EM|N[AO]S?|AOS?|ATÉ|POR|COM|SEM|QUE|OU|LEI|ITEM|ANEXO|PARTE|NOTA|ANO|MÊS)\s)";
+
     public static string Normalize(string text)
     {
         // O trecho já passou por NFKC, que troca "º" por "o" e "ª" por "a". Aqui a pergunta fica igual.
@@ -32,6 +34,12 @@ public static partial class TermNormalizer
             .Select(match => match.Groups[1].Value + match.Groups[2].Value).Prepend(normalized));
     }
 
+    /// <summary>
+    /// Os códigos de um texto já normalizado: termos com letras e números, como "nr12". São raros, então dizem mais sobre
+    /// o trecho procurado do que o resto da pergunta.
+    /// </summary>
+    public static IReadOnlyList<string> FindCodes(string normalized) => [.. Code().Matches(normalized).Select(match => match.Value)];
+
     // "nº", "n.º" e "n°". Também apaga o "no" de "no 5", que a busca já descarta por ser palavra vazia.
     [GeneratedRegex(@"\b[nN]\.?[oO°]\.?\s*(?=[0-9])")]
     private static partial Regex NumberSign();
@@ -44,13 +52,16 @@ public static partial class TermNormalizer
     // menos as palavras comuns que aparecem assim em títulos ("EM 2024", "LEI 8.666").
     [GeneratedRegex(
         @"\b(?:(?<sigla>\p{L}{2,5})[-\u2010-\u2013\u2212]\s?" +
-        @"|(?!(?:DE|D[AO]S?|EM|N[AO]S?|AOS?|ATÉ|POR|COM|SEM|QUE|OU|LEI|ITEM|ANEXO|PARTE|NOTA|ANO|MÊS)\s)" +
+        "|" + NotCommonWord +
         @"(?<sigla>\p{Lu}{2,5}|[b-df-hj-np-tv-zB-DF-HJ-NP-TV-Z]{2,5})\s(?:[-\u2010-\u2013\u2212]\s)?)(?<numero>[0-9]+)")]
     private static partial Regex Acronym();
 
     [GeneratedRegex(@"\b([0-9]+)[oOaA]\b")]
     private static partial Regex Ordinal();
 
-    [GeneratedRegex(@"\b(\p{L}{2,5})\s([0-9]+)\b")]
+    [GeneratedRegex(@"\b(?:\p{L}+[0-9]|[0-9]+\p{L})[\p{L}0-9]*\b")]
+    private static partial Regex Code();
+
+    [GeneratedRegex(@"\b" + NotCommonWord + @"(\p{L}{2,5})\s([0-9]+)\b")]
     private static partial Regex ShortWordAndNumber();
 }

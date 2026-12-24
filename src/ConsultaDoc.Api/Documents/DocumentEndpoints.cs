@@ -21,6 +21,12 @@ public static class DocumentEndpoints
         app.MapGet("/documents", async (IDocumentRepository documents, CancellationToken ct) =>
             (await documents.ListAsync(ct)).Select(DocumentResponse.From));
 
+        // O bucket precisa aceitar qualquer origem no CORS: depois do redirecionamento, o navegador manda "Origin: null".
+        app.MapGet("/documents/{id:guid}/pdf", async (Guid id, IDocumentRepository documents, IPdfStorage storage, CancellationToken ct) =>
+            await documents.FindAsync(id, ct) is { } document
+                ? Results.Redirect(await storage.CreateDownloadUrlAsync(document.StorageKey))
+                : Results.NotFound());
+
         app.MapPost("/documents", UploadAsync)
             .RequireAuthorization()
             .WithMetadata(new RequestSizeLimitAttribute(MaxRequestBytes));

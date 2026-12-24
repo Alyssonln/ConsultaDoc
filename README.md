@@ -26,6 +26,10 @@ O AppHost do .NET Aspire sobe, com esse único comando:
 
 A imagem oficial `minio/minio` saiu do Docker Hub, então o AppHost usa a build comunitária `pgsty/minio`, com a tag fixada.
 
+### CORS do storage
+
+O navegador baixa os PDFs direto do storage, por uma URL pré-assinada. O bucket precisa aceitar leitura (`GET`) de qualquer origem, porque o navegador manda `Origin: null` depois do redirecionamento da API, e expor `Accept-Ranges`, `Content-Range` e `Content-Length`, para o PDF abrir sem baixar inteiro. O MinIO já vem assim. No Neon Object Storage, crie o bucket pela CLI, que libera todas as origens; os criados pela API S3 vêm sem regra de CORS.
+
 ### Segredos locais
 
 A API precisa de uma chave do Gemini (o nível gratuito basta) para os documentos ficarem Prontos e para responder perguntas. Ela fica em User Secrets, e a mesma chave serve para os dois usos:

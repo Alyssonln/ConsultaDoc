@@ -1,4 +1,5 @@
 using ConsultaDoc.Web.Documents;
+using ConsultaDoc.Web.Pdf;
 using ConsultaDoc.Web.Questions;
 using ConsultaDoc.Web.Security;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,5 +15,6 @@ public static class ServiceCollectionExtensions
         .AddScoped<QuestionsApi>()
         .AddScoped<QuestionState>()
         .AddScoped<SuggestedQuestions>()
+        .AddScoped<PdfPanelState>()
         .AddScoped<AdminSession>();
 }

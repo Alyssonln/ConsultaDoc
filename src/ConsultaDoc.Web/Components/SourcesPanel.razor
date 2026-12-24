@@ -9,13 +9,15 @@ else if (Questions.Answer is { Citacoes.Count: > 0 } answer)
     <h3 class="sources-title">Fontes citadas</h3>
     @foreach (var citation in answer.Citacoes)
     {
-        <section class="source-card" tabindex="-1" @key="citation" @ref="_cards[citation.Numero]">
+        <section class="source-card" @key="citation" @onclick="() => OnOpen.InvokeAsync(citation.Numero)">
             <div class="source-head">
                 <span class="cite">@citation.Numero</span>
                 <div class="source-document">@citation.TituloDocumento</div>
             </div>
             <div class="source-page">Página @citation.Pagina</div>
             <blockquote class="source-text">@citation.TextoTrecho</blockquote>
+            @* O clique sobe até o cartão; o botão existe para o teclado. *@
+            <button type="button" class="source-open">Abrir na página @citation.Pagina</button>
         </section>
     }
 }
@@ -23,8 +25,6 @@ else if (Questions.Answer is { Citacoes.Count: > 0 } answer)
 @code {
     [Parameter, EditorRequired] public QuestionState Questions { get; set; } = default!;
 
-    private readonly Dictionary<int, ElementReference> _cards = [];
-
-    /// <summary>Leva o foco ao cartão da citação, o que também rola a página até ele.</summary>
-    public ValueTask FocusAsync(int number) => _cards[number].FocusAsync();
+    /// <summary>O clique num cartão, com o número da citação.</summary>
+    [Parameter] public EventCallback<int> OnOpen { get; set; }
 }

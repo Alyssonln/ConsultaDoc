@@ -46,14 +46,39 @@ html, body { font-family: Inter, system-ui, "Segoe UI", sans-serif; background: 
 button.cite { cursor: pointer; }
 button.cite:hover, button.cite:focus-visible { background: #4f46e5; color: #fff; }
 .sources-title { margin: 4px 0 8px; font-size: 13px; font-weight: 600; color: var(--mud-palette-text-secondary); }
-.source-card { margin-bottom: 10px; padding: 14px 16px; background: #fff; border: 1px solid var(--mud-palette-lines-default); border-radius: 14px;
-               scroll-margin-top: 148px; outline: none; }
-.source-card:focus { border-color: #4f46e5; box-shadow: 0 0 0 1px #4f46e5; }
+.source-card { margin-bottom: 10px; padding: 14px 16px; background: #fff; border: 1px solid var(--mud-palette-lines-default); border-radius: 14px; cursor: pointer; }
+.source-card:hover { border-color: #c7d2fe; }
+.source-open { margin-top: 8px; padding: 0; border: none; background: none; font: 600 12px Inter, sans-serif; color: var(--mud-palette-primary); cursor: pointer; }
 .source-head { display: flex; gap: 8px; }
 .source-document { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .source-page { margin: 6px 0; font-size: 12px; color: var(--mud-palette-text-secondary); }
 .source-text { max-height: 200px; margin: 0; overflow-y: auto; font-size: 13px; white-space: pre-line; overflow-wrap: anywhere; color: #475569; }
+.results.with-pdf { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+.results.pdf-only { grid-template-columns: minmax(0, 1fr); }
+
+/* painel do PDF */
+.pdf-panel { display: flex; flex-direction: column; height: calc(100vh - 172px); overflow: hidden; background: #fff;
+             border: 1px solid var(--mud-palette-lines-default); border-radius: 16px; }
+.pdf-toolbar { display: flex; align-items: center; gap: 4px; padding: 8px 10px; border-bottom: 1px solid var(--mud-palette-lines-default); }
+.pdf-heading { flex: 1; min-width: 0; }
+.pdf-title { overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.pdf-position, .pdf-citation { font-size: 12px; color: var(--mud-palette-text-secondary); }
+.pdf-pages { position: relative; flex: 1; min-height: 0; padding: 12px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain; background: #f1f5f9; outline: none; }
+.pdf-page { position: relative; max-width: 900px; margin: 0 auto 12px; overflow: hidden; background: #fff; box-shadow: 0 1px 3px rgba(15,23,42,.12); }
+.pdf-page canvas { display: block; width: 100%; height: 100%; }
+
+/* camada de texto do PDF.js: o mínimo do pdf_viewer.css para o texto invisível ficar sobre o desenhado */
+.textLayer { position: absolute; inset: 0; overflow: clip; line-height: 1; text-align: initial; text-size-adjust: none; transform-origin: 0 0;
+             --scale-round-x: 1px; --scale-round-y: 1px; --min-font-size: 1;
+             --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
+.textLayer :is(span, br) { position: absolute; color: transparent; white-space: pre; cursor: text; transform-origin: 0% 0%; }
+.textLayer > * { --font-height: 0; --scale-x: 1; --rotate: 0deg; font-size: calc(var(--text-scale-factor) * var(--font-height));
+                 transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv)); }
+.textLayer mark { color: transparent; background: rgba(250, 204, 21, .45); }
+
 @media (max-width: 960px) {
+    .results.with-pdf { grid-template-columns: minmax(0, 1fr); }
+    .pdf-panel { position: fixed; inset: 0; z-index: 1500; height: auto; border: none; border-radius: 0; }
     .results { grid-template-columns: minmax(0, 1fr); padding: 8px 12px 60px; }
     .results-top { padding: 8px 12px; }
     .results-side { position: static; max-height: none; }

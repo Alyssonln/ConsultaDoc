@@ -9,6 +9,9 @@ namespace ConsultaDoc.Infrastructure.Storage;
 
 internal sealed class S3PdfStorage(IOptions<StorageOptions> options) : IPdfStorage, IDisposable
 {
+    // O PDF.js pede uma URL nova a cada parte que baixa; o prazo serve a quem lê o PDF em outra aba.
+    private static readonly TimeSpan DownloadUrlLifetime = TimeSpan.FromHours(1);
+
     private readonly Lazy<AmazonS3Client> _client = new(() => CreateClient(options.Value));
 
     private string Bucket => options.Value.Bucket;
@@ -46,6 +49,17 @@ internal sealed class S3PdfStorage(IOptions<StorageOptions> options) : IPdfStora
             throw;
         }
     }
+
+    public Task<string> CreateDownloadUrlAsync(string key) =>
+        _client.Value.GetPreSignedURLAsync(new GetPreSignedUrlRequest
+        {
+            BucketName = Bucket,
+            Key = key,
+            Verb = HttpVerb.GET,
+            Expires = DateTime.UtcNow + DownloadUrlLifetime,
+            // O padrão é HTTPS, mesmo com um endpoint HTTP (o MinIO local).
+            Protocol = options.Value.Endpoint.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ? Protocol.HTTP : Protocol.HTTPS,
+        });
 
     public async Task DeleteAsync(string key, CancellationToken ct) =>
         await _client.Value.DeleteObjectAsync(Bucket, key, ct);

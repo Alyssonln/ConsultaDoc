@@ -1,0 +1,112 @@
+@implements IAsyncDisposable
+@inject PdfPanelState Pdf
+@inject QuestionState Questions
+@inject DocumentsApi Api
+@inject IJSRuntime JS
+
+<section class="pdf-panel" aria-label="PDF">
+    <div class="pdf-toolbar">
+        <MudIconButton Icon="@Icons.Material.Rounded.ArrowBack" Size="Size.Small" OnClick="Pdf.Close"
+                       aria-label="@(CitationCount > 0 ? "Voltar às fontes" : "Fechar o PDF")" />
+        <div class="pdf-heading">
+            <div class="pdf-title">@View.Title</div>
+            <div class="pdf-position">Página @_page @(_pageCount is { } count ? $"de {count}" : "")</div>
+        </div>
+        @if (View.CitationNumber is { } number)
+        {
+            <MudIconButton Icon="@Icons.Material.Rounded.ChevronLeft" Size="Size.Small" Disabled="number == 1"
+                           OnClick="() => Pdf.OpenCitation(number - 1)" aria-label="Citação anterior" />
+            <span class="pdf-citation">@number/@CitationCount</span>
+            <MudIconButton Icon="@Icons.Material.Rounded.ChevronRight" Size="Size.Small" Disabled="number == CitationCount"
+                           OnClick="() => Pdf.OpenCitation(number + 1)" aria-label="Próxima citação" />
+        }
+        <MudIconButton Icon="@Icons.Material.Rounded.OpenInNew" Size="Size.Small" Href="@($"{Api.PdfUrl(View.DocumentId)}#page={_page}")"
+                       Target="_blank" rel="noopener" aria-label="Abrir em nova aba" />
+    </div>
+    @if (_failed)
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense="true" Class="ma-3">Não foi possível abrir o PDF.</MudAlert>
+    }
+    else if (_pageCount is null)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+    @* As páginas são criadas pelo módulo JS; o Blazor não mexe aqui dentro. *@
+    <div class="pdf-pages" tabindex="0" @ref="_pages"></div>
+</section>
+
+@code {
+    private ElementReference _pages;
+    private IJSObjectReference? _viewer;
+    private DotNetObjectReference<PdfPanel>? _self;
+    private PdfView? _shown;
+    private int _page;
+    private int? _pageCount;
+    private bool _failed;
+
+    /// <summary>O que mostrar. Um objeto novo leva o painel até ele, mesmo que seja igual ao anterior.</summary>
+    [Parameter, EditorRequired] public PdfView View { get; set; } = default!;
+
+    private int CitationCount => Questions.Answer?.Citacoes.Count ?? 0;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(View, _shown))
+            return;
+        if (View.DocumentId != _shown?.DocumentId)
+            _pageCount = null;
+        _page = View.Page;
+        _failed = false;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (ReferenceEquals(View, _shown))
+            return;
+
+        var view = _shown = View;
+        try
+        {
+            _viewer ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/pdf-viewer.js");
+            _self ??= DotNetObjectReference.Create(this);
+            var pageCount = await _viewer.InvokeAsync<int>("open", _pages, Api.PdfUrl(view.DocumentId), _self);
+            if (Superseded())
+                return;
+            _pageCount = pageCount;
+            StateHasChanged();
+
+            var items = await _viewer.InvokeAsync<string[]>("showPage", _pages, view.Page);
+            if (!Superseded())
+                await _viewer.InvokeVoidAsync("highlight", _pages, view.Page, PdfHighlighter.Find(items, view.Highlight ?? ""));
+        }
+        catch (JSException)
+        {
+            if (Superseded())
+                return;
+            _failed = true;
+            StateHasChanged();
+        }
+
+        // Enquanto o PDF carregava, o Visitante abriu outra citação ou fechou o painel.
+        bool Superseded() => !ReferenceEquals(view, _shown);
+    }
+
+    /// <summary>O módulo JS avisa quando a rolagem chega a outra página.</summary>
+    [JSInvokable]
+    public void OnPageChanged(int page)
+    {
+        _page = page;
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _shown = null;
+        if (_viewer is not null)
+        {
+            await _viewer.InvokeVoidAsync("close", _pages);
+            await _viewer.DisposeAsync();
+        }
+        _self?.Dispose();
+    }
+}

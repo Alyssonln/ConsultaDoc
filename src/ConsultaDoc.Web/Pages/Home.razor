@@ -3,10 +3,11 @@
 @inject QuestionState Questions
 @inject SuggestedQuestions Suggestions
 @inject DocumentsState Documents
+@inject PdfPanelState Pdf
 
 <PageTitle>ConsultaDoc</PageTitle>
 
-@if (Questions.Phase == QuestionPhase.None)
+@if (Questions.Phase == QuestionPhase.None && Pdf.Current is null)
 {
     <main class="home">
         <h1>O que você quer saber?</h1>
@@ -29,21 +30,40 @@ else
 {
     <main>
         <div class="results-top"><QuestionBox Questions="Questions" /></div>
-        <div class="results">
-            <AnswerView Questions="Questions" OnCitationClick="number => _sources!.FocusAsync(number).AsTask()" />
-            <aside class="results-side"><SourcesPanel Questions="Questions" @ref="_sources" /></aside>
+        <div class="results @ResultsLayout">
+            @if (Questions.Phase != QuestionPhase.None)
+            {
+                <AnswerView Questions="Questions" OnCitationClick="Pdf.OpenCitation" />
+            }
+            <aside class="results-side">
+                @if (Pdf.Current is { } view)
+                {
+                    <PdfPanel View="view" />
+                }
+                else
+                {
+                    <SourcesPanel Questions="Questions" OnOpen="Pdf.OpenCitation" />
+                }
+            </aside>
         </div>
     </main>
 }
 
 @code {
-    private SourcesPanel? _sources;
+    // O PDF aberto pela gaveta, antes de qualquer pergunta, ocupa a largura toda.
+    private string ResultsLayout => (Pdf.Current, Questions.Phase) switch
+    {
+        (null, _) => "",
+        (_, QuestionPhase.None) => "pdf-only",
+        _ => "with-pdf",
+    };
 
     protected override void OnInitialized()
     {
         Questions.Changed += Rerender;
         Suggestions.Changed += Rerender;
         Documents.Changed += Rerender;
+        Pdf.Changed += Rerender;
     }
 
     private void Rerender() => InvokeAsync(StateHasChanged);
@@ -53,5 +73,6 @@ else
         Questions.Changed -= Rerender;
         Suggestions.Changed -= Rerender;
         Documents.Changed -= Rerender;
+        Pdf.Changed -= Rerender;
     }
 }

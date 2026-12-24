@@ -8,5 +8,8 @@ public interface IPdfStorage
     /// <summary>Um stream com busca (seek), que quem chama descarta.</summary>
     Task<Stream> OpenAsync(string key, CancellationToken ct);
 
+    /// <summary>Uma URL nova, que vale por pouco tempo, para o navegador baixar o PDF direto do storage.</summary>
+    Task<string> CreateDownloadUrlAsync(string key);
+
     Task DeleteAsync(string key, CancellationToken ct);
 }

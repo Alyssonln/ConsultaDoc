@@ -104,7 +104,7 @@ public sealed class PerguntaTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
-    public void Cada_citacao_tem_um_cartao_com_documento_pagina_e_trecho_e_o_marcador_leva_a_ele()
+    public void Cada_citacao_tem_um_cartao_com_documento_pagina_e_trecho()
     {
         var pagina = Responder("Um [1]. Dois [2].",
             RespostaSse.Citacao(1, "Manual do servidor", 12, "O backup diário roda à noite."),
@@ -118,9 +118,6 @@ public sealed class PerguntaTests : BunitContext, IAsyncLifetime
         Assert.Contains("Guia", cartoes[1].TextContent);
         Assert.Contains("Página 3", cartoes[1].TextContent);
         Assert.Contains("Reinicie <b>sempre</b>.", cartoes[1].TextContent);
-
-        pagina.FindAll("button.cite")[1].Click();
-        JSInterop.VerifyFocusAsyncInvoke();
     }
 
     [Fact]

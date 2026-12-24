@@ -3,6 +3,7 @@
 @inject DocumentsApi Api
 @inject AdminSession Session
 @inject ISnackbar Snackbar
+@inject PdfPanelState Pdf
 
 <div class="docs-panel">
     <div class="docs-head">
@@ -62,6 +63,10 @@
                         @document.Status
                     </MudChip>
                     <span>@document.Paginas @(document.Paginas == 1 ? "página" : "páginas")</span>
+                    @if (document.Status == DocumentStatus.Pronto)
+                    {
+                        <MudButton Size="Size.Small" Color="Color.Primary" OnClick="() => OpenPdfAsync(document)">Abrir PDF</MudButton>
+                    }
                 </div>
                 @if (document.Erro is not null)
                 {
@@ -95,6 +100,12 @@
         DocumentStatus.Processando => Color.Warning,
         _ => Color.Error,
     };
+
+    private Task OpenPdfAsync(DocumentItem document)
+    {
+        Pdf.OpenDocument(document);
+        return OnClose.InvokeAsync();
+    }
 
     private async Task UploadAsync(IBrowserFile? file)
     {

@@ -71,6 +71,7 @@ public sealed class BaseApi : IAsyncDisposable
             services.AddSingleton<IChatClient>(Chat);
         }));
         Visitante = _api.CreateClient();
+        SemRedirecionar = _api.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         Administrador = _api.CreateClient();
         Administrador.DefaultRequestHeaders.Add("X-Admin-Key", Chave);
     }
@@ -80,6 +81,10 @@ public sealed class BaseApi : IAsyncDisposable
     public FakeChatClient Chat { get; } = new();
     public HttpClient Visitante { get; }
     public HttpClient Administrador { get; }
+
+    /// <summary>Um Visitante que vê o redirecionamento em vez de segui-lo.</summary>
+    public HttpClient SemRedirecionar { get; }
+
     public IServiceProvider Services => _api.Services;
 
     public static async Task<HttpResponseMessage> Enviar(HttpClient cliente, byte[] arquivo, string nome)

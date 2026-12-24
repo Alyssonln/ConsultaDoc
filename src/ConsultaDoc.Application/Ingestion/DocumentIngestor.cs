@@ -71,7 +71,7 @@ public sealed partial class DocumentIngestor(
         foreach (var batch in drafts.Chunk(EmbeddingBatchSize))
         {
             var vectors = await embeddings.GenerateAsync(
-                batch.Select(draft => EmbeddingInput(document.Title, draft.Text)), cancellationToken: ct);
+                batch.Select(draft => EmbeddingInput.ForDocument(document.Title, draft.Text)), cancellationToken: ct);
             if (vectors.Count != batch.Length)
                 throw new InvalidOperationException($"O provedor devolveu {vectors.Count} vetores para {batch.Length} trechos.");
 
@@ -80,9 +80,6 @@ public sealed partial class DocumentIngestor(
         }
         return chunks;
     }
-
-    // O gemini-embedding-2 não tem o parâmetro task_type: a tarefa "documento" vai no próprio texto, neste formato.
-    private static string EmbeddingInput(string title, string text) => $"title: {title} | text: {text}";
 
     [LoggerMessage(LogLevel.Information, "Documento {DocumentId} pronto, com {ChunkCount} trechos.")]
     private partial void LogReady(Guid documentId, int chunkCount);

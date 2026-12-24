@@ -28,10 +28,11 @@ A imagem oficial `minio/minio` saiu do Docker Hub, então o AppHost usa a build 
 
 ### Segredos locais
 
-Para os documentos ficarem Prontos, a API precisa de uma chave do Gemini (o nível gratuito basta), guardada em User Secrets:
+A API precisa de uma chave do Gemini (o nível gratuito basta) para os documentos ficarem Prontos e para responder perguntas. Ela fica em User Secrets, e a mesma chave serve para os dois usos:
 
 ```bash
 dotnet user-secrets set "IA:Embedding:Chave" "<sua chave>" --project src/ConsultaDoc.Api
+dotnet user-secrets set "IA:Chat:Chave" "<sua chave>" --project src/ConsultaDoc.Api
 ```
 
 A chave de administrador é gerada na primeira execução. Para enviar PDFs, copie o valor do parâmetro `admin-key` no Aspire Dashboard e use "Entrar como administrador" no front.
@@ -52,6 +53,6 @@ dotnet test --solution ConsultaDoc.slnx
 ```
 
 - `ConsultaDoc.UnitTests`: lógica pura e componentes Blazor (bUnit).
-- `ConsultaDoc.IntegrationTests`: a API via `WebApplicationFactory`, com Postgres e MinIO reais via Testcontainers (precisa de Docker) e embeddings falsos.
+- `ConsultaDoc.IntegrationTests`: a API via `WebApplicationFactory`, com Postgres e MinIO reais via Testcontainers (precisa de Docker) e a IA falsa (chat e embeddings).
 
 O CI do GitHub Actions roda o build e todos os testes em cada PR e push na `main`, sem segredos de IA.

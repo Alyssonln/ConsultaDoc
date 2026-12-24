@@ -1,6 +1,8 @@
 using System.ClientModel;
+using System.ClientModel.Primitives;
 using ConsultaDoc.Application.Documents;
 using ConsultaDoc.Application.Ingestion;
+using ConsultaDoc.Application.Questions;
 using ConsultaDoc.Infrastructure.AI;
 using ConsultaDoc.Infrastructure.Health;
 using ConsultaDoc.Infrastructure.Hosting;
@@ -45,12 +47,16 @@ public static class DependencyInjection
                 $"'{EmbeddingOptions.Section}:Dimensoes' precisa ser {EmbeddingOptions.DimensoesDoBanco}, como a coluna do banco.")
             .ValidateOnStart();
         services.AddSingleton(CreateEmbeddingGenerator);
+        services.AddOptions<ChatProviderOptions>().BindConfiguration(ChatProviderOptions.Section);
+        services.AddSingleton(CreateChatClient);
 
         services.AddSingleton<IPdfReader, PdfPigReader>();
         services.AddScoped<IDocumentRepository, DocumentRepository>();
         services.AddScoped<DocumentUploader>();
         services.AddScoped<DocumentIngestor>();
         services.AddSingleton<IngestionQueue>();
+        services.AddScoped<IChunkSearch, ChunkSearch>();
+        services.AddScoped<QuestionAnswerer>();
 
         if (configuration.GetValue<bool>(EnvironmentPreparation.EnabledKey))
             services.AddHostedService<EnvironmentPreparation>();
@@ -68,5 +74,21 @@ public static class DependencyInjection
         return new OpenAIClient(new ApiKeyCredential(options.Chave), new OpenAIClientOptions { Endpoint = new Uri(options.Endpoint) })
             .GetEmbeddingClient(options.Modelo)
             .AsIEmbeddingGenerator(options.Dimensoes);
+    }
+
+    private static IChatClient CreateChatClient(IServiceProvider provider)
+    {
+        var options = provider.GetRequiredService<IOptions<ChatProviderOptions>>().Value;
+        if (string.IsNullOrWhiteSpace(options.Chave))
+            return new UnconfiguredChatClient();
+
+        return new OpenAIClient(new ApiKeyCredential(options.Chave), new OpenAIClientOptions
+            {
+                Endpoint = new Uri(options.Endpoint),
+                // O SDK repete 429 e 503 sozinho, o que gasta a cota e estoura o tempo limite da pergunta.
+                RetryPolicy = new ClientRetryPolicy(maxRetries: 0),
+            })
+            .GetChatClient(options.Modelo)
+            .AsIChatClient();
     }
 }

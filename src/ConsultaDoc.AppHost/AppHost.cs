@@ -29,7 +29,7 @@ var minio = builder.AddContainer("minio", "pgsty/minio", "RELEASE.2026-08-04T00-
 var adminKey = builder.AddParameter("admin-key",
     new GenerateParameterDefault { MinLength = 32, Special = false }, secret: true, persist: true);
 
-// A chave do Gemini fica nos User Secrets da API (IA:Embedding:Chave).
+// A chave do Gemini fica nos User Secrets da API (IA:Embedding:Chave e IA:Chat:Chave).
 // A API escuta na porta fixa de launchSettings (5180), que é a do appsettings.Development.json do front.
 var api = builder.AddDotnetProject("api", "../ConsultaDoc.Api/ConsultaDoc.Api.csproj")
     .WithReference(database)

@@ -1,0 +1,30 @@
+@if (Questions.InProgress)
+{
+    <h3 class="sources-title">Fontes citadas</h3>
+    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="110px" Class="mb-3 rounded-lg" />
+    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="110px" Class="rounded-lg" />
+}
+else if (Questions.Answer is { Citacoes.Count: > 0 } answer)
+{
+    <h3 class="sources-title">Fontes citadas</h3>
+    @foreach (var citation in answer.Citacoes)
+    {
+        <section class="source-card" tabindex="-1" @key="citation" @ref="_cards[citation.Numero]">
+            <div class="source-head">
+                <span class="cite">@citation.Numero</span>
+                <div class="source-document">@citation.TituloDocumento</div>
+            </div>
+            <div class="source-page">Página @citation.Pagina</div>
+            <blockquote class="source-text">@citation.TextoTrecho</blockquote>
+        </section>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public QuestionState Questions { get; set; } = default!;
+
+    private readonly Dictionary<int, ElementReference> _cards = [];
+
+    /// <summary>Leva o foco ao cartão da citação, o que também rola a página até ele.</summary>
+    public ValueTask FocusAsync(int number) => _cards[number].FocusAsync();
+}

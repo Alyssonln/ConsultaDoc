@@ -1,5 +1,34 @@
 @page "/"
+@implements IDisposable
+@inject QuestionState Questions
 
 <PageTitle>ConsultaDoc</PageTitle>
 
-<main class="home"></main>
+@if (Questions.Phase == QuestionPhase.None)
+{
+    <main class="home">
+        <h1>O que você quer saber?</h1>
+        <p>As respostas vêm só dos documentos da base, com o documento e a página de cada informação.</p>
+        <QuestionBox Questions="Questions" />
+    </main>
+}
+else
+{
+    <main>
+        <div class="results-top"><QuestionBox Questions="Questions" /></div>
+        <div class="results">
+            <AnswerView Questions="Questions" OnCitationClick="number => _sources!.FocusAsync(number).AsTask()" />
+            <aside class="results-side"><SourcesPanel Questions="Questions" @ref="_sources" /></aside>
+        </div>
+    </main>
+}
+
+@code {
+    private SourcesPanel? _sources;
+
+    protected override void OnInitialized() => Questions.Changed += Rerender;
+
+    private void Rerender() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Questions.Changed -= Rerender;
+}

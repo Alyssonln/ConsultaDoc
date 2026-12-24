@@ -1,4 +1,5 @@
 using ConsultaDoc.Api.Documents;
+using ConsultaDoc.Api.Questions;
 using ConsultaDoc.Api.Security;
 using ConsultaDoc.Infrastructure;
 
@@ -34,6 +35,7 @@ app.UseAuthorization();
 
 app.MapHealthChecks("/health");
 app.MapDocuments();
+app.MapQuestions();
 
 app.Run();
 

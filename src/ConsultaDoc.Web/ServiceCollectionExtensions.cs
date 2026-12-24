@@ -1,4 +1,5 @@
 using ConsultaDoc.Web.Documents;
+using ConsultaDoc.Web.Questions;
 using ConsultaDoc.Web.Security;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -10,5 +11,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddConsultaDocState(this IServiceCollection services) => services
         .AddScoped<DocumentsApi>()
         .AddScoped<DocumentsState>()
+        .AddScoped<QuestionsApi>()
+        .AddScoped<QuestionState>()
         .AddScoped<AdminSession>();
 }

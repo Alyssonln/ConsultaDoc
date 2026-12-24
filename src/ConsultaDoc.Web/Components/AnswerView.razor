@@ -1,0 +1,78 @@
+<article class="answer-card">
+    <h2 class="answer-question">@Questions.Question</h2>
+
+    @switch (Questions.Phase)
+    {
+        case QuestionPhase.Searching:
+            <div class="answer-searching" role="status">
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Primary" />
+                Procurando nos documentos…
+            </div>
+            <MudSkeleton Width="92%" /><MudSkeleton Width="80%" /><MudSkeleton Width="60%" />
+            break;
+
+        case QuestionPhase.Streaming:
+            <div class="answer-text streaming">@Blocks(Questions.PartialText)</div>
+            break;
+
+        case QuestionPhase.Answered when Questions.Answer is { } answer:
+            <div class="answer-text">@Blocks(answer.Texto)</div>
+            @if (answer.Citacoes.Count == 0)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true">Resposta sem citação: confira nos documentos.</MudAlert>
+            }
+            <footer class="answer-footer">
+                <MudIcon Icon="@Icons.Material.Outlined.Insights" Size="Size.Small" />
+                @(answer.Modelo ?? "modelo n/d") · @Tokens(answer) · @Seconds(answer)
+            </footer>
+            break;
+
+        case QuestionPhase.Failed:
+            <MudAlert Severity="Severity.Error" Variant="Variant.Text">Não foi possível concluir a resposta. Tente novamente.</MudAlert>
+            break;
+    }
+</article>
+
+@code {
+    [Parameter, EditorRequired] public QuestionState Questions { get; set; } = default!;
+
+    // Definido à mão: o navegador só carrega os dados de cultura do idioma do visitante, que pode não ser pt-BR.
+    private static readonly System.Globalization.NumberFormatInfo Brazilian =
+        new() { NumberDecimalSeparator = ",", NumberGroupSeparator = "." };
+
+    /// <summary>O clique num marcador, com o número da citação.</summary>
+    [Parameter] public EventCallback<int> OnCitationClick { get; set; }
+
+    private static string Tokens(AnswerItem answer) =>
+        answer.TokensEntrada + answer.TokensSaida is { } total ? $"{total.ToString("N0", Brazilian)} tokens" : "tokens n/d";
+
+    private static string Seconds(AnswerItem answer) => $"{(answer.LatenciaMs / 1000.0).ToString("0.0", Brazilian)} s";
+
+    private RenderFragment Blocks(string text) =>
+        @<text>
+            @foreach (var block in RichText.Parse(text))
+            {
+                switch (block.Kind)
+                {
+                    case BlockKind.BulletList:
+                        <ul>@foreach (var item in block.Items) { <li>@Line(item)</li> }</ul>
+                        break;
+                    case BlockKind.NumberedList:
+                        <ol start="@block.Start">@foreach (var item in block.Items) { <li>@Line(item)</li> }</ol>
+                        break;
+                    default:
+                        <p>@Line(block.Items[0])</p>
+                        break;
+                }
+            }
+        </text>;
+
+    private RenderFragment Line(IReadOnlyList<TextSpan> spans) =>
+        @<text>@foreach (var span in spans) { if (span.Bold) { <strong>@Runs(span.Runs)</strong> } else { @Runs(span.Runs) } }</text>;
+
+    // Durante o streaming não há citações ainda: os marcadores ficam crus.
+    private RenderFragment Runs(IReadOnlyList<TextRun> runs) =>
+        @<text>@foreach (var run in runs) { if (run.Citation is { } number && HasCitation(number)) { <button type="button" class="cite" aria-label="@($"Ver a fonte {number}")" @onclick="() => OnCitationClick.InvokeAsync(number)">@number</button> } else { @run.Text } }</text>;
+
+    private bool HasCitation(int number) => Questions.Answer?.Citacoes.Any(c => c.Numero == number) == true;
+}

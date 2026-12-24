@@ -1,0 +1,18 @@
+<form class="question-box" @onsubmit="AskAsync">
+    <input @bind="_question" @bind:event="oninput" placeholder="Pergunte algo sobre os documentos…" aria-label="Pergunta" autocomplete="off" />
+    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" DropShadow="false"
+               Disabled="Questions.InProgress || string.IsNullOrWhiteSpace(_question)" EndIcon="@Icons.Material.Rounded.ArrowUpward">
+        Perguntar
+    </MudButton>
+</form>
+
+@code {
+    [Parameter, EditorRequired] public QuestionState Questions { get; set; } = default!;
+
+    private string _question = "";
+
+    // A caixa muda de lugar na primeira pergunta, então a nova começa com a pergunta enviada.
+    protected override void OnInitialized() => _question = Questions.Question;
+
+    private Task AskAsync() => Questions.AskAsync(_question);
+}

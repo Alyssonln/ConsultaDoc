@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using ConsultaDoc.IntegrationTests.Questions;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using Microsoft.AspNetCore.Hosting;
@@ -50,7 +51,7 @@ public sealed class BaseFixture : IAsyncLifetime
     });
 }
 
-/// <summary>Uma API com banco e bucket próprios, a chave de administrador dos testes e embeddings falsos.</summary>
+/// <summary>Uma API com banco e bucket próprios, a chave de administrador dos testes e a IA falsa (chat e embeddings).</summary>
 public sealed class BaseApi : IAsyncDisposable
 {
     public const string Chave = "chave-de-administrador-dos-testes";
@@ -65,7 +66,10 @@ public sealed class BaseApi : IAsyncDisposable
         settings["Ambiente:PrepararNaInicializacao"] = "true";
         _factory = new ApiFactory(ConnectionString, settings: settings);
         _api = _factory.WithWebHostBuilder(host => host.ConfigureTestServices(services =>
-            services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(Embeddings)));
+        {
+            services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(Embeddings);
+            services.AddSingleton<IChatClient>(Chat);
+        }));
         Visitante = _api.CreateClient();
         Administrador = _api.CreateClient();
         Administrador.DefaultRequestHeaders.Add("X-Admin-Key", Chave);
@@ -73,6 +77,7 @@ public sealed class BaseApi : IAsyncDisposable
 
     public string ConnectionString { get; }
     public FakeEmbeddingGenerator Embeddings { get; } = new();
+    public FakeChatClient Chat { get; } = new();
     public HttpClient Visitante { get; }
     public HttpClient Administrador { get; }
     public IServiceProvider Services => _api.Services;

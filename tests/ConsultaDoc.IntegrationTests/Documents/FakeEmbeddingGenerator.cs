@@ -14,12 +14,17 @@ public sealed class FakeEmbeddingGenerator : IEmbeddingGenerator<string, Embeddi
     private readonly TaskCompletionSource _liberado = new();
     private volatile bool _pausado;
 
+    private readonly ConcurrentDictionary<string, float[]> _fixos = new();
+
     public ConcurrentQueue<string> Entradas { get; } = new();
 
     /// <summary>Segura os embeddings até <see cref="Liberar"/>, para observar o documento em Processando.</summary>
     public void Pausar() => _pausado = true;
 
     public void Liberar() => _liberado.TrySetResult();
+
+    /// <summary>Dá um vetor escolhido a um texto, para controlar a que ele fica próximo.</summary>
+    public void Fixar(string texto, float[] vetor) => _fixos[texto] = vetor;
 
     public static float[] Vetor(string texto)
     {
@@ -39,7 +44,7 @@ public sealed class FakeEmbeddingGenerator : IEmbeddingGenerator<string, Embeddi
         if (textos.Any(t => t.Contains(Falha)))
             throw new HttpRequestException("503 (Service Unavailable)");
         textos.ForEach(Entradas.Enqueue);
-        return [.. textos.Select(t => new Embedding<float>(Vetor(t)))];
+        return [.. textos.Select(t => new Embedding<float>(_fixos.GetValueOrDefault(t) ?? Vetor(t)))];
     }
 
     public object? GetService(Type serviceType, object? serviceKey = null) => null;

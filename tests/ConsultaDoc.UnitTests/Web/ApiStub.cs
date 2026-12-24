@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 
 namespace ConsultaDoc.UnitTests.Web;
 
-/// <summary>Faz o papel da API para a gaveta e o login, com o mesmo contrato JSON.</summary>
+/// <summary>Faz o papel da API para a gaveta, o login e as perguntas, com o mesmo contrato JSON.</summary>
 internal sealed class ApiStub : HttpMessageHandler
 {
     public const string Chave = "chave-certa";
@@ -19,6 +19,12 @@ internal sealed class ApiStub : HttpMessageHandler
     public Func<HttpResponseMessage> AoEnviar { get; set; } = () => Aceito("Documento", Guid.NewGuid());
 
     public List<(string? Chave, string Corpo)> Envios { get; } = [];
+
+    /// <summary>A resposta da próxima pergunta.</summary>
+    public Func<HttpResponseMessage> AoPerguntar { get; set; } = () => new RespostaSse().Resposta();
+
+    /// <summary>O corpo JSON de cada pergunta recebida.</summary>
+    public List<string> Perguntas { get; } = [];
 
     public static object Documento(string titulo, string status, int paginas = 3, string? erro = null, Guid? id = null) =>
         new { id = id ?? Guid.NewGuid(), titulo, status, paginas, erro };
@@ -51,6 +57,9 @@ internal sealed class ApiStub : HttpMessageHandler
             case ("POST", "/documents"):
                 Envios.Add((chave, await request.Content!.ReadAsStringAsync(cancellationToken)));
                 return AoEnviar();
+            case ("POST", "/ask"):
+                Perguntas.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
+                return AoPerguntar();
             default:
                 throw new InvalidOperationException($"Rota inesperada: {request.Method} {request.RequestUri}");
         }

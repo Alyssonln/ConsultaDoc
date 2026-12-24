@@ -5,10 +5,10 @@ using Microsoft.AspNetCore.Mvc;
 namespace ConsultaDoc.Api.Documents;
 
 /// <summary>O contrato JSON de um documento. O front tem a mesma forma em <c>DocumentItem</c>.</summary>
-public sealed record DocumentResponse(Guid Id, string Titulo, string Status, int Paginas, string? Erro)
+public sealed record DocumentResponse(Guid Id, string Titulo, string Status, int Paginas, string? Erro, Guid? ColecaoId)
 {
     public static DocumentResponse From(Document document) =>
-        new(document.Id, document.Title, document.Status.ToString(), document.PageCount, document.Error);
+        new(document.Id, document.Title, document.Status.ToString(), document.PageCount, document.Error, document.CollectionId);
 }
 
 public static class DocumentEndpoints

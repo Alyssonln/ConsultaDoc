@@ -4,6 +4,9 @@
 @inject AdminSession Session
 @inject ISnackbar Snackbar
 @inject PdfPanelState Pdf
+@inject ScopeSelection Scope
+@inject AdminApi Admin
+@inject IDialogService Dialogs
 
 <div class="docs-panel">
     <div class="docs-head">
@@ -14,14 +17,17 @@
 
     @if (Session.IsAdministrator)
     {
-        <MudFileUpload T="IBrowserFile" @ref="_upload" Accept=".pdf" FilesChanged="UploadAsync" Disabled="_uploading">
-            <CustomContent Context="upload">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false" Disabled="_uploading"
-                           StartIcon="@Icons.Material.Rounded.UploadFile" OnClick="upload.OpenFilePickerAsync">
-                    @(_uploading ? "Enviando…" : "Enviar PDF")
-                </MudButton>
-            </CustomContent>
-        </MudFileUpload>
+        <div class="docs-actions">
+            <MudFileUpload T="IBrowserFile" @ref="_upload" Accept=".pdf" FilesChanged="UploadAsync" Disabled="_uploading">
+                <CustomContent Context="upload">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false" Disabled="_uploading"
+                               StartIcon="@Icons.Material.Rounded.UploadFile" OnClick="upload.OpenFilePickerAsync">
+                        @(_uploading ? "Enviando…" : "Enviar PDF")
+                    </MudButton>
+                </CustomContent>
+            </MudFileUpload>
+            <MudButton Class="collection-new" Variant="Variant.Outlined" StartIcon="@Icons.Material.Rounded.CreateNewFolder" OnClick="CreateCollectionAsync">Nova coleção</MudButton>
+        </div>
         <MudText Typo="Typo.caption" Color="Color.Secondary">PDF com texto, até @DocumentsApi.MaxMegabytes MB e @DocumentsApi.MaxPages páginas.</MudText>
     }
     else
@@ -48,32 +54,78 @@
         <MudSkeleton Height="56px" /><MudSkeleton Height="56px" />
     }
 
-    @foreach (var document in Documents.Items ?? [])
+    @foreach (var (collection, documents) in Groups())
     {
-        <div class="doc-row" @key="document.Id">
-            <MudIcon Icon="@Icons.Material.Outlined.PictureAsPdf" Color="Color.Secondary" />
-            <div class="doc-main">
-                <div class="doc-title">@document.Titulo</div>
-                <div class="doc-meta">
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@ColorOf(document.Status)" Class="ma-0">
-                        @if (document.Status == DocumentStatus.Processando)
-                        {
-                            <MudProgressCircular Indeterminate="true" Class="mr-1" Style="width:12px;height:12px" />
-                        }
-                        @document.Status
-                    </MudChip>
-                    <span>@document.Paginas @(document.Paginas == 1 ? "página" : "páginas")</span>
-                    @if (document.Status == DocumentStatus.Pronto)
-                    {
-                        <MudButton Size="Size.Small" Color="Color.Primary" OnClick="() => OpenPdfAsync(document)">Abrir PDF</MudButton>
-                    }
-                </div>
-                @if (document.Erro is not null)
+        <section class="doc-group" @key="collection?.Id ?? Guid.Empty">
+            <div class="doc-group-head">
+                <MudIcon Icon="@(collection is null ? Icons.Material.Outlined.Inbox : Icons.Material.Outlined.Folder)" Size="Size.Small" />
+                <span class="doc-group-name">@(collection?.Nome ?? "Sem coleção")</span>
+                @if (collection is not null)
                 {
-                    <div class="doc-error">@document.Erro</div>
+                    <MudIconButton Icon="@Icons.Material.Outlined.QuestionAnswer" Size="Size.Small" title="Perguntar nesta coleção"
+                                   aria-label="@($"Perguntar na coleção “{collection.Nome}”")"
+                                   OnClick="() => AskInAsync(ScopeItem.For(collection))" />
+                    @if (Session.IsAdministrator)
+                    {
+                        <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" title="Renomear"
+                                       aria-label="@($"Renomear a coleção “{collection.Nome}”")" OnClick="() => RenameCollectionAsync(collection)" />
+                        <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" title="Excluir"
+                                       aria-label="@($"Excluir a coleção “{collection.Nome}”")" OnClick="() => DeleteCollectionAsync(collection)" />
+                    }
                 }
             </div>
-        </div>
+            @if (documents.Count == 0)
+            {
+                <div class="doc-group-empty">Nenhum documento.</div>
+            }
+            @foreach (var document in documents)
+            {
+                <div class="doc-row" @key="document.Id">
+                    <MudIcon Icon="@Icons.Material.Outlined.PictureAsPdf" Color="Color.Secondary" />
+                    <div class="doc-main">
+                        <div class="doc-title">@document.Titulo</div>
+                        <div class="doc-meta">
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@ColorOf(document.Status)" Class="ma-0">
+                                @if (document.Status == DocumentStatus.Processando)
+                                {
+                                    <MudProgressCircular Indeterminate="true" Class="mr-1" Style="width:12px;height:12px" />
+                                }
+                                @document.Status
+                            </MudChip>
+                            <span>@document.Paginas @(document.Paginas == 1 ? "página" : "páginas")</span>
+                        </div>
+                        @if (document.Erro is not null)
+                        {
+                            <div class="doc-error">@document.Erro</div>
+                        }
+                        @if (document.Status == DocumentStatus.Pronto)
+                        {
+                            <div class="doc-actions">
+                                <MudButton Size="Size.Small" Color="Color.Primary" aria-label="@($"Perguntar só em “{document.Titulo}”")"
+                                           OnClick="() => AskInAsync(ScopeItem.For(document))">Perguntar só neste</MudButton>
+                                <MudButton Size="Size.Small" Color="Color.Primary" OnClick="() => OpenPdfAsync(document)">Abrir PDF</MudButton>
+                            </div>
+                        }
+                    </div>
+                    @if (Session.IsAdministrator && Documents.Collections.Count > 0)
+                    {
+                        <MudMenu Icon="@Icons.Material.Outlined.DriveFileMove" Size="Size.Small" AriaLabel="@($"Mover “{document.Titulo}”")"
+                                 AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                            <div class="menu-head">Mover para</div>
+                            @foreach (var target in Documents.Collections.Where(c => c.Id != document.ColecaoId))
+                            {
+                                <MudMenuItem @key="target.Id" Icon="@Icons.Material.Outlined.Folder"
+                                             OnClick="() => Documents.MoveToCollectionAsync(document.Id, target.Id)">@target.Nome</MudMenuItem>
+                            }
+                            @if (document.ColecaoId is not null)
+                            {
+                                <MudMenuItem Icon="@Icons.Material.Outlined.Inbox" OnClick="() => Documents.MoveToCollectionAsync(document.Id, null)">Sem coleção</MudMenuItem>
+                            }
+                        </MudMenu>
+                    }
+                </div>
+            }
+        </section>
     }
 
     @if (Session.IsAdministrator)
@@ -101,6 +153,47 @@
         _ => Color.Error,
     };
 
+    /// <summary>Uma seção por coleção, mesmo vazia, e os documentos sem coleção por último.</summary>
+    private IEnumerable<(CollectionItem? Collection, IReadOnlyList<DocumentItem> Documents)> Groups()
+    {
+        var byCollection = (Documents.Items ?? []).ToLookup(d => d.ColecaoId);
+        foreach (var collection in Documents.Collections)
+            yield return (collection, [.. byCollection[collection.Id]]);
+
+        // Pela lista de coleções, e não por "nulo": nenhum documento some da gaveta se a dele acabou de ser excluída.
+        var known = Documents.Collections.Select(c => (Guid?)c.Id).ToHashSet();
+        IReadOnlyList<DocumentItem> loose = [.. (Documents.Items ?? []).Where(d => !known.Contains(d.ColecaoId))];
+        if (loose.Count > 0)
+            yield return (null, loose);
+    }
+
+    private Task AskInAsync(ScopeItem scope)
+    {
+        Scope.Select(scope);
+        return OnClose.InvokeAsync();
+    }
+
+    private async Task CreateCollectionAsync()
+    {
+        if (await CollectionNameDialog.AskAsync(Dialogs, "Nova coleção") is { } name)
+            await Documents.CreateCollectionAsync(name);
+    }
+
+    private async Task RenameCollectionAsync(CollectionItem collection)
+    {
+        if (await CollectionNameDialog.AskAsync(Dialogs, "Renomear coleção", collection.Nome) is { } name)
+            await Documents.RenameCollectionAsync(collection.Id, name);
+    }
+
+    private async Task DeleteCollectionAsync(CollectionItem collection)
+    {
+        var confirmed = await Dialogs.ShowMessageBoxAsync("Excluir coleção",
+            $"Excluir a coleção “{collection.Nome}”? Os documentos dela não são apagados: ficam sem coleção.",
+            yesText: "Excluir coleção", cancelText: "Cancelar");
+        if (confirmed == true)
+            await Documents.DeleteCollectionAsync(collection.Id);
+    }
+
     private Task OpenPdfAsync(DocumentItem document)
     {
         Pdf.OpenDocument(document);
@@ -123,8 +216,7 @@
                     await Documents.TrackUploadAsync(outcome.Document!);
                     break;
                 case UploadStatus.InvalidKey:
-                    Snackbar.Add("Chave de administrador inválida. Entre de novo.", Severity.Error);
-                    await Session.SignOutAsync();
+                    await Admin.RejectKeyAsync();
                     break;
                 default:
                     Snackbar.Add(outcome.Message!, Severity.Error);

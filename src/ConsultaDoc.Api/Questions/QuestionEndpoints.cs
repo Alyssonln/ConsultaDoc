@@ -5,7 +5,21 @@ using ConsultaDoc.Domain;
 
 namespace ConsultaDoc.Api.Questions;
 
-public sealed record QuestionRequest(string? Pergunta);
+/// <summary>Sem <paramref name="Escopo"/>, a pergunta vale para todos os documentos.</summary>
+public sealed record QuestionRequest(string? Pergunta, ScopeRequest? Escopo);
+
+/// <summary><paramref name="Tipo"/> é <c>Todos</c>, <c>Colecao</c> ou <c>Documento</c>; os dois últimos pedem o <paramref name="Id"/>.</summary>
+public sealed record ScopeRequest(string? Tipo, Guid? Id)
+{
+    /// <summary><c>null</c> se o pedido é inválido.</summary>
+    public Scope? ToScope() => (Tipo, Id) switch
+    {
+        ("Todos", _) => new Scope.AllDocuments(),
+        ("Colecao", { } id) => new Scope.OneCollection(id),
+        ("Documento", { } id) => new Scope.OneDocument(id),
+        _ => null,
+    };
+}
 
 /// <summary>Os dados do evento <c>texto</c>.</summary>
 public sealed record PartialTextResponse(string Texto);
@@ -42,9 +56,14 @@ public static class QuestionEndpoints
     /// <summary>Responde por SSE: eventos <c>texto</c> e, no fim, um evento <c>final</c> ou <c>erro</c>.</summary>
     public static void MapQuestions(this IEndpointRouteBuilder app) =>
         app.MapPost("/ask", (QuestionRequest request, QuestionAnswerer answerer, CancellationToken ct) =>
-            string.IsNullOrWhiteSpace(request.Pergunta)
-                ? Results.Problem("Escreva uma pergunta.", statusCode: StatusCodes.Status400BadRequest)
-                : TypedResults.ServerSentEvents(StreamAsync(answerer.AskAsync(request.Pergunta.Trim(), ct), ct)));
+        {
+            if (string.IsNullOrWhiteSpace(request.Pergunta))
+                return Results.Problem("Escreva uma pergunta.", statusCode: StatusCodes.Status400BadRequest);
+            if ((request.Escopo is null ? new Scope.AllDocuments() : request.Escopo.ToScope()) is not { } scope)
+                return Results.Problem("Escopo inválido.", statusCode: StatusCodes.Status400BadRequest);
+
+            return TypedResults.ServerSentEvents(StreamAsync(answerer.AskAsync(request.Pergunta.Trim(), scope, ct), ct));
+        });
 
     private static async IAsyncEnumerable<SseItem<object>> StreamAsync(
         IAsyncEnumerable<AnswerEvent> events, [EnumeratorCancellation] CancellationToken ct)

@@ -17,7 +17,7 @@ public enum QuestionPhase
 }
 
 /// <summary>A pergunta atual e sua resposta. Cada pergunta substitui a anterior.</summary>
-public sealed class QuestionState(QuestionsApi api, TimeProvider time) : IDisposable
+public sealed class QuestionState(QuestionsApi api, ScopeSelection scope, TimeProvider time) : IDisposable
 {
     private static readonly TimeSpan TimeLimit = TimeSpan.FromSeconds(60);
 
@@ -30,6 +30,9 @@ public sealed class QuestionState(QuestionsApi api, TimeProvider time) : IDispos
 
     /// <summary>A pergunta enviada.</summary>
     public string Question { get; private set; } = "";
+
+    /// <summary>O nome do escopo em que ela foi feita: a seleção pode mudar depois.</summary>
+    public string ScopeLabel { get; private set; } = "";
 
     /// <summary>O texto cru recebido até agora, em <see cref="QuestionPhase.Streaming"/>.</summary>
     public string PartialText => _partialText.ToString();
@@ -46,6 +49,7 @@ public sealed class QuestionState(QuestionsApi api, TimeProvider time) : IDispos
             return;
 
         Question = question.Trim();
+        ScopeLabel = scope.Label;
         Answer = null;
         _partialText.Clear();
         MoveTo(QuestionPhase.Searching);
@@ -54,7 +58,7 @@ public sealed class QuestionState(QuestionsApi api, TimeProvider time) : IDispos
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token, _disposal.Token);
         try
         {
-            await foreach (var update in api.AskAsync(Question, stop.Token))
+            await foreach (var update in api.AskAsync(Question, scope.Current, stop.Token))
             {
                 switch (update)
                 {

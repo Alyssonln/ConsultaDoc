@@ -32,8 +32,13 @@ internal sealed class ApiStub : HttpMessageHandler
     /// <summary>O corpo JSON de cada pergunta recebida.</summary>
     public List<string> Perguntas { get; } = [];
 
-    public static object Documento(string titulo, string status, int paginas = 3, string? erro = null, Guid? id = null) =>
-        new { id = id ?? Guid.NewGuid(), titulo, status, paginas, erro };
+    public List<(Guid Id, string Nome)> Colecoes { get; } = [];
+
+    public static object Documento(
+        string titulo, string status, int paginas = 3, string? erro = null, Guid? id = null, Guid? colecaoId = null) =>
+        new DocumentoJson(id ?? Guid.NewGuid(), titulo, status, paginas, erro, colecaoId);
+
+    private sealed record DocumentoJson(Guid Id, string Titulo, string Status, int Paginas, string? Erro, Guid? ColecaoId);
 
     /// <summary>O 202 do upload: o documento nasce Processando.</summary>
     public static HttpResponseMessage Aceito(string titulo, Guid id) =>
@@ -43,6 +48,45 @@ internal sealed class ApiStub : HttpMessageHandler
         new(status) { Content = JsonContent.Create(new { detail }) };
 
     private static object Sugerida((Guid Id, string Texto) sugerida) => new { id = sugerida.Id, texto = sugerida.Texto };
+
+    private async Task<HttpResponseMessage> EditarColecoes(HttpRequestMessage request, CancellationToken ct)
+    {
+        var rota = request.RequestUri!.AbsolutePath.Split('/');
+        var corpo = request.Content is null ? default : await request.Content.ReadFromJsonAsync<JsonElement>(ct);
+        if (rota[1] == "documents")
+        {
+            Guid? destino = corpo.GetProperty("colecaoId") is { ValueKind: JsonValueKind.String } valor ? valor.GetGuid() : null;
+            TrocarColecao(d => d.Id == Guid.Parse(rota[2]), destino);
+        }
+        else if (request.Method == HttpMethod.Post)
+        {
+            Colecoes.Add((Guid.NewGuid(), corpo.GetProperty("nome").GetString()!));
+            return new HttpResponseMessage(HttpStatusCode.Created) { Content = JsonContent.Create(new { id = Colecoes[^1].Id, nome = Colecoes[^1].Nome }) };
+        }
+        else
+        {
+            var id = Guid.Parse(rota[2]);
+            if (request.Method == HttpMethod.Put && Colecoes.All(c => c.Id != id))
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+            if (request.Method == HttpMethod.Put)
+            {
+                Colecoes[Colecoes.FindIndex(c => c.Id == id)] = (id, corpo.GetProperty("nome").GetString()!);
+            }
+            else
+            {
+                Colecoes.RemoveAll(c => c.Id == id);
+                TrocarColecao(d => d.ColecaoId == id, null);
+            }
+        }
+        return new HttpResponseMessage(HttpStatusCode.NoContent);
+
+        void TrocarColecao(Predicate<DocumentoJson> quais, Guid? destino)
+        {
+            for (var i = 0; i < Documentos.Count; i++)
+                if (Documentos[i] is DocumentoJson documento && quais(documento))
+                    Documentos[i] = documento with { ColecaoId = destino };
+        }
+    }
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -68,6 +112,10 @@ internal sealed class ApiStub : HttpMessageHandler
             case ("POST", "/ask"):
                 Perguntas.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
                 return AoPerguntar();
+            case ("GET", "/collections"):
+                return new HttpResponseMessage { Content = JsonContent.Create(Colecoes.Select(c => new { id = c.Id, nome = c.Nome }).ToList()) };
+            case ("POST" or "PUT" or "DELETE", var rota) when rota.StartsWith("/collections") || rota.EndsWith("/collection"):
+                return chave == Chave ? await EditarColecoes(request, cancellationToken) : new HttpResponseMessage(HttpStatusCode.Unauthorized);
             case ("GET", "/suggested-questions"):
                 var sugeridas = new HttpResponseMessage { Content = JsonContent.Create(Sugeridas.Select(Sugerida).ToList()) };
                 if (AtrasoDasSugeridas is { } espera)

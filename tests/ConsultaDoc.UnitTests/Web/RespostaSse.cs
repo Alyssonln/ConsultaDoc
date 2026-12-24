@@ -34,6 +34,9 @@ internal sealed class RespostaSse
             traceId = "0af7651916cd43dd8448eb211c80319c",
         });
 
+    public void SemDocumentos() =>
+        Enviar("final", new { status = "SemDocumentos", texto = "Não há documentos prontos neste escopo.", citacoes = Array.Empty<object>(), latenciaMs = 12 });
+
     public static object Citacao(int numero, string titulo, int pagina, string trecho) =>
         new { numero, documentoId = Guid.NewGuid(), tituloDocumento = titulo, pagina, textoTrecho = trecho };
 

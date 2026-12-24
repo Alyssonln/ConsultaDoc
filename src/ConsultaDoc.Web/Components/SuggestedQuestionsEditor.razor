@@ -1,7 +1,5 @@
 @implements IDisposable
 @inject SuggestedQuestions Suggestions
-@inject AdminSession Session
-@inject ISnackbar Snackbar
 
 <section class="suggestions">
     <MudText Typo="Typo.subtitle2">Perguntas sugeridas na tela inicial</MudText>
@@ -31,31 +29,21 @@
     private async Task AddAsync()
     {
         var text = _text;
-        if (!string.IsNullOrWhiteSpace(text) && await SaveAsync(key => Suggestions.AddAsync(text.Trim(), key)) && _text == text)
+        if (!string.IsNullOrWhiteSpace(text) && await SaveAsync(() => Suggestions.AddAsync(text.Trim())) && _text == text)
             _text = ""; // o que foi digitado durante o salvamento fica
     }
 
-    private Task RemoveAsync(SuggestedQuestionItem item) => SaveAsync(key => Suggestions.RemoveAsync(item.Id, key));
+    private Task RemoveAsync(SuggestedQuestionItem item) => SaveAsync(() => Suggestions.RemoveAsync(item.Id));
 
-    private async Task<bool> SaveAsync(Func<string, Task<SuggestionEditStatus>> edit)
+    private async Task<bool> SaveAsync(Func<Task<bool>> edit)
     {
-        if (_saving || Session.Key is not { } key)
+        if (_saving)
             return false;
 
         _saving = true;
-        var status = await edit(key);
+        var saved = await edit();
         _saving = false;
-
-        if (status == SuggestionEditStatus.InvalidKey)
-        {
-            Snackbar.Add("Chave de administrador inválida. Entre de novo.", Severity.Error);
-            await Session.SignOutAsync();
-        }
-        else if (status == SuggestionEditStatus.Failed)
-        {
-            Snackbar.Add("Não foi possível salvar as perguntas sugeridas. Tente de novo.", Severity.Error);
-        }
-        return status == SuggestionEditStatus.Saved;
+        return saved;
     }
 
     private void Rerender() => InvokeAsync(StateHasChanged);

@@ -1,4 +1,3 @@
-using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ConsultaDoc.Web.Security;
@@ -8,12 +7,11 @@ namespace ConsultaDoc.Web.Questions;
 /// <summary>Uma pergunta sugerida como a API a devolve (<c>SuggestedQuestionResponse</c>).</summary>
 public sealed record SuggestedQuestionItem(Guid Id, string Texto);
 
-public enum SuggestionEditStatus { Saved, InvalidKey, Failed }
-
 /// <summary>As perguntas sugeridas: a tela inicial as mostra e a gaveta as edita.</summary>
-public sealed class SuggestedQuestions(HttpClient http)
+public sealed class SuggestedQuestions(HttpClient http, AdminApi admin)
 {
     private const string Route = "suggested-questions";
+    private const string SaveFailed = "Não foi possível salvar as perguntas sugeridas. Tente de novo.";
 
     private int _version;
 
@@ -39,38 +37,20 @@ public sealed class SuggestedQuestions(HttpClient http)
         }
     }
 
-    public Task<SuggestionEditStatus> AddAsync(string text, string adminKey) =>
-        EditAsync(HttpMethod.Post, Route, JsonContent.Create(new { texto = text }), adminKey, async response =>
+    /// <summary>Devolve se foi salva; quando não, o aviso já está na tela.</summary>
+    public Task<bool> AddAsync(string text) =>
+        admin.SaveAsync(HttpMethod.Post, Route, new { texto = text }, SaveFailed, async response =>
         {
             var added = (await response.Content.ReadFromJsonAsync<SuggestedQuestionItem>())!;
-            return [.. Items.Where(item => item.Id != added.Id), added]; // uma consulta pode tê-la trazido antes
+            SetItems([.. Items.Where(item => item.Id != added.Id), added]); // uma consulta pode tê-la trazido antes
         });
 
-    public Task<SuggestionEditStatus> RemoveAsync(Guid id, string adminKey) =>
-        EditAsync(HttpMethod.Delete, $"{Route}/{id}", null, adminKey, _ =>
-            Task.FromResult<IReadOnlyList<SuggestedQuestionItem>>([.. Items.Where(item => item.Id != id)]));
-
-    private async Task<SuggestionEditStatus> EditAsync(
-        HttpMethod method, string route, HttpContent? content, string adminKey,
-        Func<HttpResponseMessage, Task<IReadOnlyList<SuggestedQuestionItem>>> itemsAfter)
-    {
-        try
+    public Task<bool> RemoveAsync(Guid id) =>
+        admin.SaveAsync(HttpMethod.Delete, $"{Route}/{id}", null, SaveFailed, _ =>
         {
-            using var request = new HttpRequestMessage(method, route) { Content = content };
-            request.Headers.Add(AdminSession.HeaderName, adminKey);
-            using var response = await http.SendAsync(request);
-            if (response.StatusCode == HttpStatusCode.Unauthorized)
-                return SuggestionEditStatus.InvalidKey;
-            if (!response.IsSuccessStatusCode)
-                return SuggestionEditStatus.Failed;
-            SetItems(await itemsAfter(response));
-            return SuggestionEditStatus.Saved;
-        }
-        catch (Exception ex) when (ex is HttpRequestException or JsonException or OperationCanceledException)
-        {
-            return SuggestionEditStatus.Failed;
-        }
-    }
+            SetItems([.. Items.Where(item => item.Id != id)]);
+            return Task.CompletedTask;
+        });
 
     private void SetItems(IReadOnlyList<SuggestedQuestionItem> items)
     {

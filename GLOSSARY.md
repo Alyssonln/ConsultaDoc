@@ -43,7 +43,7 @@ Uma pergunta pronta, mantida pelo Administrador, oferecida ao Visitante na tela 
 _Evite_: exemplo, atalho, FAQ
 
 **Resposta** (`Answer`):
-O texto gerado a partir apenas dos trechos encontrados, acompanhado das citações, ou a declaração de que a informação não consta nos documentos.
+O texto gerado a partir apenas dos trechos encontrados, acompanhado das citações, ou a declaração de que a informação não consta nos documentos ou de que o escopo não tem documentos prontos.
 
 **Citação** (`Citation`):
 A referência de uma resposta a um trecho: documento, página e texto original do trecho.

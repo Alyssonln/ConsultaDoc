@@ -23,6 +23,9 @@ public sealed class DocumentsApi(HttpClient http)
     public async Task<IReadOnlyList<DocumentItem>> ListAsync(CancellationToken ct) =>
         await http.GetFromJsonAsync<List<DocumentItem>>("documents", ct) ?? [];
 
+    public async Task<IReadOnlyList<CollectionItem>> ListCollectionsAsync(CancellationToken ct) =>
+        await http.GetFromJsonAsync<List<CollectionItem>>("collections", ct) ?? [];
+
     /// <summary>O endereço da API que redireciona para o PDF original no storage.</summary>
     public string PdfUrl(Guid id) => new Uri(http.BaseAddress!, $"documents/{id}/pdf").AbsoluteUri;
 

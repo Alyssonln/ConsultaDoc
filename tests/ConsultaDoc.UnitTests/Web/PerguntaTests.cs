@@ -69,7 +69,7 @@ public sealed class PerguntaTests : BunitContext, IAsyncLifetime
 
         pagina.Find(".question-box input").Input("Primeira?");
         pagina.Find(".question-box").Submit();
-        pagina.WaitForAssertion(() => Assert.True(pagina.Find(".question-box button").HasAttribute("disabled")));
+        pagina.WaitForAssertion(() => Assert.True(pagina.Find(".ask-button").HasAttribute("disabled")));
         pagina.Find(".question-box").Submit();
         Assert.Single(_api.Perguntas);
     }
@@ -100,7 +100,7 @@ public sealed class PerguntaTests : BunitContext, IAsyncLifetime
         Assert.DoesNotContain("[7]", pagina.Markup);
         Assert.DoesNotContain("[9]", pagina.Markup);
         Assert.DoesNotContain(SemCitacao, pagina.Markup);
-        Assert.False(pagina.Find(".question-box button").HasAttribute("disabled"));
+        Assert.False(pagina.Find(".ask-button").HasAttribute("disabled"));
     }
 
     [Fact]
@@ -183,7 +183,7 @@ public sealed class PerguntaTests : BunitContext, IAsyncLifetime
         _time.Advance(TimeSpan.FromSeconds(1));
         pagina.WaitForAssertion(() => Assert.Contains(Falhou, pagina.Markup));
         Assert.Empty(pagina.FindAll(".answer-text"));
-        Assert.False(pagina.Find(".question-box button").HasAttribute("disabled"));
+        Assert.False(pagina.Find(".ask-button").HasAttribute("disabled"));
     }
 
     [Fact]

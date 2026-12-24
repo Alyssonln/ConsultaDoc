@@ -36,9 +36,10 @@ public sealed class PerguntaTests(BaseFixture fixture) : IAsyncDisposable
         _base.Embeddings.Fixar($"task: search result | query: {Pergunta}", FakeEmbeddingGenerator.Vetor(entrada));
     }
 
-    private async Task<List<(string Tipo, JsonElement Dados)>> Perguntar()
+    /// <summary>Sem <paramref name="escopo"/>, a pergunta vale para todos os documentos.</summary>
+    private async Task<List<(string Tipo, JsonElement Dados)>> Perguntar(object? escopo = null)
     {
-        using var pedido = new HttpRequestMessage(HttpMethod.Post, "/ask") { Content = JsonContent.Create(new { pergunta = Pergunta }) };
+        using var pedido = new HttpRequestMessage(HttpMethod.Post, "/ask") { Content = JsonContent.Create(new { pergunta = Pergunta, escopo }) };
         using var resposta = await _base.Visitante.SendAsync(pedido, HttpCompletionOption.ResponseHeadersRead, Ct);
         Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
         Assert.Equal("text/event-stream", resposta.Content.Headers.ContentType?.MediaType);
@@ -127,6 +128,101 @@ public sealed class PerguntaTests(BaseFixture fixture) : IAsyncDisposable
         var prompt = PromptDoUsuario();
         Assert.Contains("Documento Atual.", prompt);
         Assert.DoesNotContain("Documento Antigo.", prompt);
+    }
+
+    [Fact]
+    public async Task A_pergunta_so_ve_os_trechos_do_escopo()
+    {
+        // 10 páginas fora do escopo: sem o filtro, elas tomariam vagas dos 8 trechos.
+        await EnviarManual(paginas: 10, "Solto");
+        var (alfa, beta) = (await EnviarManual(paginas: 2, "Alfa"), await EnviarManual(paginas: 2, "Beta"));
+        var colecao = await _base.CriarColecao("Manuais");
+        await _base.Mover(alfa.Id, colecao.Id);
+        await _base.Mover(beta.Id, colecao.Id);
+        _base.Chat.Pedacos = [string.Concat(Enumerable.Range(1, 8).Select(n => $"Item [{n}]. "))];
+
+        Assert.Equal([alfa.Id, alfa.Id, beta.Id, beta.Id], await DocumentosCitados(new { tipo = "Colecao", id = colecao.Id }));
+        Assert.Equal([beta.Id, beta.Id], await DocumentosCitados(new { tipo = "Documento", id = beta.Id }));
+        Assert.Equal(8, (await DocumentosCitados(new { tipo = "Todos" })).Count);
+
+        async Task<List<Guid>> DocumentosCitados(object escopo) =>
+            [.. (await Perguntar(escopo))[^1].Dados.GetProperty("citacoes").EnumerateArray()
+                .Select(c => c.GetProperty("documentoId").GetGuid()).Order()];
+    }
+
+    [Fact]
+    public async Task Escopo_sem_documento_Pronto_devolve_SemDocumentos_sem_busca_e_sem_LLM()
+    {
+        await VerificarSemDocumentos(null); // base vazia
+
+        await EnviarManual(paginas: 1);
+        var vazia = await _base.CriarColecao("Vazia");
+        using var envio = await BaseApi.Enviar(_base.Administrador, Pdfs.ComPaginas(["x"]), "Escaneado.pdf");
+        var escaneado = await _base.EsperarProcessar((await envio.Content.ReadFromJsonAsync<DocumentoJson>(Ct))!.Id);
+        Assert.Equal("Erro", escaneado.Status);
+
+        await VerificarSemDocumentos(new { tipo = "Colecao", id = vazia.Id });
+        await VerificarSemDocumentos(new { tipo = "Documento", id = escaneado.Id });
+        await VerificarSemDocumentos(new { tipo = "Colecao", id = Guid.NewGuid() }); // excluída enquanto o Visitante escrevia
+
+        async Task VerificarSemDocumentos(object? escopo)
+        {
+            var embeddings = _base.Embeddings.Entradas.Count;
+
+            var (tipo, final) = Assert.Single(await Perguntar(escopo));
+
+            Assert.Equal("final", tipo);
+            Assert.Equal("SemDocumentos", final.GetProperty("status").GetString());
+            Assert.Equal("Não há documentos prontos neste escopo.", final.GetProperty("texto").GetString());
+            Assert.Empty(final.GetProperty("citacoes").EnumerateArray());
+            Assert.Equal(JsonValueKind.Null, final.GetProperty("modelo").ValueKind);
+            Assert.Empty(_base.Chat.Pedidos);
+            Assert.Equal(embeddings, _base.Embeddings.Entradas.Count);
+        }
+    }
+
+    [Fact]
+    public async Task So_com_documentos_de_outro_modelo_de_embedding_tambem_e_SemDocumentos()
+    {
+        await EnviarManual(paginas: 1);
+        await using (var banco = NpgsqlDataSource.Create(_base.ConnectionString))
+        await using (var comando = banco.CreateCommand("""UPDATE "Documents" SET "EmbeddingModel" = 'modelo-antigo'"""))
+            Assert.Equal(1, await comando.ExecuteNonQueryAsync(Ct));
+
+        var final = (await Perguntar())[^1].Dados;
+
+        Assert.Equal("SemDocumentos", final.GetProperty("status").GetString());
+        Assert.Empty(_base.Chat.Pedidos);
+    }
+
+    // Acontece se o Administrador move o último documento da coleção entre a conferência do escopo e a busca.
+    [Fact]
+    public async Task Se_a_busca_nao_traz_nenhum_trecho_o_LLM_nao_e_chamado()
+    {
+        await EnviarManual(paginas: 1);
+        await using (var banco = NpgsqlDataSource.Create(_base.ConnectionString))
+        await using (var comando = banco.CreateCommand("""DELETE FROM "Chunks" """))
+            Assert.Equal(1, await comando.ExecuteNonQueryAsync(Ct));
+
+        var final = (await Perguntar())[^1].Dados;
+
+        Assert.Equal("SemDocumentos", final.GetProperty("status").GetString());
+        Assert.Empty(_base.Chat.Pedidos);
+    }
+
+    [Theory]
+    [InlineData("Pasta", true)]
+    [InlineData(null, true)]
+    [InlineData("Colecao", false)]
+    [InlineData("Documento", false)]
+    public async Task Recusa_escopo_invalido(string? tipo, bool comId)
+    {
+        var escopo = new { tipo, id = comId ? Guid.NewGuid() : (Guid?)null };
+        using var resposta = await _base.Visitante.PostAsJsonAsync("/ask", new { pergunta = Pergunta, escopo }, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
+        Assert.Equal("Escopo inválido.", (await resposta.Content.ReadFromJsonAsync<ProblemaJson>(Ct))!.Detail);
+        Assert.Empty(_base.Chat.Pedidos);
     }
 
     [Fact]

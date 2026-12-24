@@ -22,7 +22,7 @@
         @if (Documents.Items is { } documents)
         {
             var ready = documents.Count(d => d.Status == DocumentStatus.Pronto);
-            <div class="home-stats">@ready @(ready == 1 ? "documento pronto" : "documentos prontos")</div>
+            <div class="home-stats">@ready @(ready == 1 ? "documento pronto" : "documentos prontos") · @Documents.Collections.Count @(Documents.Collections.Count == 1 ? "coleção" : "coleções")</div>
         }
     </main>
 }

@@ -1,9 +1,10 @@
 using System.Text.Json;
+using ConsultaDoc.Web.Security;
 
 namespace ConsultaDoc.Web.Documents;
 
-/// <summary>Os documentos da base. Consulta a API a cada 5 s enquanto houver algum em Processando.</summary>
-public sealed class DocumentsState(DocumentsApi api, TimeProvider time) : IDisposable
+/// <summary>Os documentos da base e suas coleções. Consulta a API a cada 5 s enquanto houver algum em Processando.</summary>
+public sealed class DocumentsState(DocumentsApi api, AdminApi admin, TimeProvider time) : IDisposable
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
 
@@ -13,6 +14,9 @@ public sealed class DocumentsState(DocumentsApi api, TimeProvider time) : IDispo
 
     /// <summary><c>null</c> até a primeira consulta dar certo.</summary>
     public IReadOnlyList<DocumentItem>? Items { get; private set; }
+
+    /// <summary>Em ordem alfabética. Vem na mesma consulta que <see cref="Items"/>.</summary>
+    public IReadOnlyList<CollectionItem> Collections { get; private set; } = [];
 
     /// <summary>A última consulta falhou.</summary>
     public bool LoadFailed { get; private set; }
@@ -40,13 +44,38 @@ public sealed class DocumentsState(DocumentsApi api, TimeProvider time) : IDispo
         return RefreshAsync();
     }
 
+    public Task CreateCollectionAsync(string name) =>
+        EditAsync(HttpMethod.Post, "collections", new { nome = name }, "Não foi possível criar a coleção. Tente de novo.");
+
+    public Task RenameCollectionAsync(Guid id, string name) =>
+        EditAsync(HttpMethod.Put, $"collections/{id}", new { nome = name }, "Não foi possível renomear a coleção. Tente de novo.");
+
+    /// <summary>Os documentos dela ficam sem coleção.</summary>
+    public Task DeleteCollectionAsync(Guid id) =>
+        EditAsync(HttpMethod.Delete, $"collections/{id}", null, "Não foi possível excluir a coleção. Tente de novo.");
+
+    /// <summary>Com <paramref name="collectionId"/> nulo, o documento fica sem coleção.</summary>
+    public Task MoveToCollectionAsync(Guid documentId, Guid? collectionId) =>
+        EditAsync(HttpMethod.Put, $"documents/{documentId}/collection", new { colecaoId = collectionId }, "Não foi possível mover o documento. Tente de novo.");
+
+    private async Task EditAsync(HttpMethod method, string route, object? body, string failure)
+    {
+        await admin.SaveAsync(method, route, body, failure);
+
+        // Mesmo recusada: a coleção ou o documento pode ter sido excluído em outra aba.
+        await RefreshAsync();
+    }
+
     private async Task LoadAsync()
     {
         var load = ++_latestLoad;
         IReadOnlyList<DocumentItem>? loaded = null;
+        var collections = Collections;
         try
         {
-            loaded = await api.ListAsync(_disposal.Token);
+            var (documentsLoad, collectionsLoad) = (api.ListAsync(_disposal.Token), api.ListCollectionsAsync(_disposal.Token));
+            await Task.WhenAll(documentsLoad, collectionsLoad);
+            (loaded, collections) = (await documentsLoad, await collectionsLoad);
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or OperationCanceledException)
         {
@@ -59,6 +88,7 @@ public sealed class DocumentsState(DocumentsApi api, TimeProvider time) : IDispo
 
         var processing = (Items ?? []).Where(d => d.Status == DocumentStatus.Processando).Select(d => d.Id).ToHashSet();
         Items = loaded ?? Items;
+        Collections = collections;
         LoadFailed = loaded is null;
         Changed?.Invoke();
 

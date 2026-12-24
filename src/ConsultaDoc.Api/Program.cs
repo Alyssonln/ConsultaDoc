@@ -35,6 +35,7 @@ app.UseAuthorization();
 
 app.MapHealthChecks("/health");
 app.MapDocuments();
+app.MapCollections();
 app.MapQuestions();
 app.MapSuggestedQuestions();
 

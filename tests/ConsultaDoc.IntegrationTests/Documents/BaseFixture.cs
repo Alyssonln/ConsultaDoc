@@ -98,6 +98,20 @@ public sealed class BaseApi : IAsyncDisposable
     public async Task<List<DocumentoJson>> Listar() =>
         (await Visitante.GetFromJsonAsync<List<DocumentoJson>>("/documents", TestContext.Current.CancellationToken))!;
 
+    public async Task<ColecaoJson> CriarColecao(string nome)
+    {
+        using var resposta = await Administrador.PostAsJsonAsync("/collections", new { nome }, TestContext.Current.CancellationToken);
+        resposta.EnsureSuccessStatusCode();
+        return (await resposta.Content.ReadFromJsonAsync<ColecaoJson>(TestContext.Current.CancellationToken))!;
+    }
+
+    public async Task Mover(Guid documentoId, Guid? colecaoId)
+    {
+        using var resposta = await Administrador.PutAsJsonAsync(
+            $"/documents/{documentoId}/collection", new { colecaoId }, TestContext.Current.CancellationToken);
+        resposta.EnsureSuccessStatusCode();
+    }
+
     /// <summary>Espera o documento sair de Processando.</summary>
     public async Task<DocumentoJson> EsperarProcessar(Guid id)
     {
@@ -121,6 +135,8 @@ public sealed class BaseApi : IAsyncDisposable
 }
 
 /// <summary>O contrato JSON de um documento, como o front o recebe.</summary>
-public sealed record DocumentoJson(Guid Id, string Titulo, string Status, int Paginas, string? Erro);
+public sealed record DocumentoJson(Guid Id, string Titulo, string Status, int Paginas, string? Erro, Guid? ColecaoId = null);
+
+public sealed record ColecaoJson(Guid Id, string Nome);
 
 public sealed record ProblemaJson(string? Detail);

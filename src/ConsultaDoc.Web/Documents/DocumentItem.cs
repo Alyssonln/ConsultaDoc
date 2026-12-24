@@ -6,4 +6,7 @@ namespace ConsultaDoc.Web.Documents;
 public enum DocumentStatus { Processando, Pronto, Erro }
 
 /// <summary>Um documento como a API o devolve (<c>DocumentResponse</c>).</summary>
-public sealed record DocumentItem(Guid Id, string Titulo, DocumentStatus Status, int Paginas, string? Erro);
+public sealed record DocumentItem(Guid Id, string Titulo, DocumentStatus Status, int Paginas, string? Erro, Guid? ColecaoId);
+
+/// <summary>Uma coleção como a API a devolve (<c>CollectionResponse</c>).</summary>
+public sealed record CollectionItem(Guid Id, string Nome);

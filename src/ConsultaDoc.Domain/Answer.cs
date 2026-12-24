@@ -4,6 +4,9 @@ public enum AnswerStatus
 {
     /// <summary>Resposta completa ou parcial, com ou sem citação.</summary>
     Respondida,
+
+    /// <summary>O escopo não tem nenhum documento que a busca possa usar: o LLM não foi chamado.</summary>
+    SemDocumentos,
 }
 
 /// <summary>A referência da resposta a um trecho. <paramref name="Number"/> é o [n] do texto definitivo.</summary>

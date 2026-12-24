@@ -52,6 +52,7 @@ public static class DependencyInjection
 
         services.AddSingleton<IPdfReader, PdfPigReader>();
         services.AddScoped<IDocumentRepository, DocumentRepository>();
+        services.AddScoped<ICollectionRepository, CollectionRepository>();
         services.AddScoped<DocumentUploader>();
         services.AddScoped<DocumentIngestor>();
         services.AddSingleton<IngestionQueue>();

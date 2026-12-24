@@ -8,6 +8,7 @@ namespace ConsultaDoc.Infrastructure.Persistence;
 public sealed class ConsultaDocDbContext(DbContextOptions<ConsultaDocDbContext> options) : DbContext(options)
 {
     public DbSet<Document> Documents => Set<Document>();
+    public DbSet<Collection> Collections => Set<Collection>();
     public DbSet<Chunk> Chunks => Set<Chunk>();
     public DbSet<SuggestedQuestion> SuggestedQuestions => Set<SuggestedQuestion>();
 
@@ -15,11 +16,14 @@ public sealed class ConsultaDocDbContext(DbContextOptions<ConsultaDocDbContext> 
     {
         model.HasPostgresExtension("vector");
 
+        model.Entity<Collection>().Property(c => c.Id).ValueGeneratedNever();
+
         model.Entity<Document>(document =>
         {
             document.Property(d => d.Id).ValueGeneratedNever();
             document.Property(d => d.Status).HasConversion<string>();
             document.HasIndex(d => d.Sha256).IsUnique();
+            document.HasOne<Collection>().WithMany().HasForeignKey(d => d.CollectionId).OnDelete(DeleteBehavior.SetNull);
         });
 
         model.Entity<Chunk>(chunk =>

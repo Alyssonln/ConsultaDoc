@@ -1,0 +1,37 @@
+<MudDialog>
+    <DialogContent>
+        @* Um formulário, e não OnKeyDown: fechar no meio do Enter devolve o foco ao botão que abriu o diálogo, e a mesma tecla o reabre. *@
+        <form id="collection-name-form" @onsubmit="Save">
+            <MudTextField @bind-Value="Name" Class="collection-name" Label="Nome da coleção" Variant="Variant.Outlined"
+                          Immediate="true" AutoFocus="true" />
+        </form>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()">Cancelar</MudButton>
+        <MudButton ButtonType="ButtonType.Submit" form="collection-name-form" Color="Color.Primary" Variant="Variant.Filled"
+                   DropShadow="false" Disabled="!CanSave">Salvar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+
+    /// <summary>O nome atual, ou vazio numa coleção nova.</summary>
+    [Parameter] public string Name { get; set; } = "";
+
+    private bool CanSave => !string.IsNullOrWhiteSpace(Name);
+
+    /// <summary>O nome escolhido, ou <c>null</c> se o Administrador desistiu.</summary>
+    public static async Task<string?> AskAsync(IDialogService dialogs, string title, string currentName = "")
+    {
+        var parameters = new DialogParameters<CollectionNameDialog> { { d => d.Name, currentName } };
+        var dialog = await dialogs.ShowAsync<CollectionNameDialog>(title, parameters);
+        return await dialog.GetReturnValueAsync<string>();
+    }
+
+    private void Save()
+    {
+        if (CanSave)
+            Dialog.Close(DialogResult.Ok(Name.Trim()));
+    }
+}

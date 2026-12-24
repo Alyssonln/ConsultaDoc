@@ -20,6 +20,9 @@ public sealed class Document
     public string StorageKey { get; private set; } = "";
     public DateTimeOffset CreatedAt { get; private set; }
 
+    /// <summary><c>null</c>: sem coleção.</summary>
+    public Guid? CollectionId { get; private set; }
+
     /// <summary>O modelo que gerou os vetores. Vetores de modelos diferentes nunca se misturam numa busca.</summary>
     public string? EmbeddingModel { get; private set; }
 

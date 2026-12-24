@@ -13,8 +13,10 @@ public static class ServiceCollectionExtensions
         .AddScoped<DocumentsApi>()
         .AddScoped<DocumentsState>()
         .AddScoped<QuestionsApi>()
+        .AddScoped<ScopeSelection>()
         .AddScoped<QuestionState>()
         .AddScoped<SuggestedQuestions>()
         .AddScoped<PdfPanelState>()
-        .AddScoped<AdminSession>();
+        .AddScoped<AdminSession>()
+        .AddScoped<AdminApi>();
 }

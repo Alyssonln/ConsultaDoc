@@ -12,6 +12,7 @@ public sealed class FakeEmbeddingGenerator : IEmbeddingGenerator<string, Embeddi
     public const string Falha = "PROVEDOR-FORA-DO-AR";
 
     private readonly TaskCompletionSource _liberado = new();
+    private readonly TaskCompletionSource _pedido = new();
     private volatile bool _pausado;
 
     private readonly ConcurrentDictionary<string, float[]> _fixos = new();
@@ -20,6 +21,9 @@ public sealed class FakeEmbeddingGenerator : IEmbeddingGenerator<string, Embeddi
 
     /// <summary>Segura os embeddings até <see cref="Liberar"/>, para observar o documento em Processando.</summary>
     public void Pausar() => _pausado = true;
+
+    /// <summary>Espera o primeiro pedido de embeddings chegar.</summary>
+    public Task EsperarPedido(CancellationToken ct) => _pedido.Task.WaitAsync(ct);
 
     public void Liberar() => _liberado.TrySetResult();
 
@@ -37,6 +41,7 @@ public sealed class FakeEmbeddingGenerator : IEmbeddingGenerator<string, Embeddi
     public async Task<GeneratedEmbeddings<Embedding<float>>> GenerateAsync(
         IEnumerable<string> values, EmbeddingGenerationOptions? options = null, CancellationToken cancellationToken = default)
     {
+        _pedido.TrySetResult();
         if (_pausado)
             await _liberado.Task.WaitAsync(cancellationToken);
 

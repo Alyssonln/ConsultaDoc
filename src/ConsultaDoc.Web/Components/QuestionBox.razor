@@ -1,6 +1,41 @@
+@implements IDisposable
+@inject DocumentsState Documents
+@inject ScopeSelection Scope
+
 <form class="question-box" @onsubmit="AskAsync">
+    <MudMenu Class="scope-menu" MaxHeight="320" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft">
+        <ActivatorContent>
+            <MudButton Class="scope-button" StartIcon="@ScopeIcon" EndIcon="@Icons.Material.Rounded.ExpandMore"
+                       aria-label="@($"Escopo: {Scope.Label}")" OnClick="context.ToggleAsync">
+                <span class="scope-label">@Scope.Label</span>
+            </MudButton>
+        </ActivatorContent>
+        <ChildContent>
+            <MudMenuItem Icon="@Icons.Material.Outlined.LibraryBooks" OnClick="() => Scope.Select(ScopeItem.All)">Todos os documentos</MudMenuItem>
+            @if (Documents.Collections.Count > 0)
+            {
+                <div class="menu-head">Coleções</div>
+                @foreach (var collection in Documents.Collections)
+                {
+                    <MudMenuItem @key="collection.Id" Icon="@Icons.Material.Outlined.Folder"
+                                 OnClick="() => Scope.Select(ScopeItem.For(collection))">@collection.Nome</MudMenuItem>
+                }
+            }
+            @if (Documents.Items is { Count: > 0 } documents)
+            {
+                <div class="menu-head">Documentos</div>
+                @foreach (var document in documents)
+                {
+                    <MudMenuItem @key="document.Id" Icon="@Icons.Material.Outlined.Description" Disabled="document.Status != DocumentStatus.Pronto"
+                                 OnClick="() => Scope.Select(ScopeItem.For(document))">
+                        @document.Titulo@(document.Status == DocumentStatus.Pronto ? "" : $" · {document.Status}")
+                    </MudMenuItem>
+                }
+            }
+        </ChildContent>
+    </MudMenu>
     <input @bind="_question" @bind:event="oninput" placeholder="Pergunte algo sobre os documentos…" aria-label="Pergunta" autocomplete="off" />
-    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" DropShadow="false"
+    <MudButton Class="ask-button" ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" DropShadow="false"
                Disabled="Questions.InProgress || string.IsNullOrWhiteSpace(_question)" EndIcon="@Icons.Material.Rounded.ArrowUpward">
         Perguntar
     </MudButton>
@@ -11,8 +46,28 @@
 
     private string _question = "";
 
-    // A caixa muda de lugar na primeira pergunta, então a nova começa com a pergunta enviada.
-    protected override void OnInitialized() => _question = Questions.Question;
+    private string ScopeIcon => Scope.Current.Tipo switch
+    {
+        ScopeKind.Colecao => Icons.Material.Outlined.Folder,
+        ScopeKind.Documento => Icons.Material.Outlined.Description,
+        _ => Icons.Material.Outlined.LibraryBooks,
+    };
+
+    protected override void OnInitialized()
+    {
+        // A caixa muda de lugar na primeira pergunta, então a nova começa com a pergunta enviada.
+        _question = Questions.Question;
+        Documents.Changed += Rerender;
+        Scope.Changed += Rerender;
+    }
 
     private Task AskAsync() => Questions.AskAsync(_question);
+
+    private void Rerender() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Documents.Changed -= Rerender;
+        Scope.Changed -= Rerender;
+    }
 }

@@ -1,4 +1,5 @@
 <article class="answer-card">
+    <div class="answer-scope">@Questions.ScopeLabel</div>
     <h2 class="answer-question">@Questions.Question</h2>
 
     @switch (Questions.Phase)
@@ -13,6 +14,14 @@
 
         case QuestionPhase.Streaming:
             <div class="answer-text streaming">@Blocks(Questions.PartialText)</div>
+            break;
+
+        case QuestionPhase.Answered when Questions.Answer is { Status: AnswerStatus.SemDocumentos } empty:
+            <div class="answer-empty">
+                <MudIcon Icon="@Icons.Material.Outlined.HourglassEmpty" Size="Size.Large" Color="Color.Warning" />
+                <strong>@empty.Texto</strong>
+                <span>Escolha outro escopo ou aguarde o processamento terminar.</span>
+            </div>
             break;
 
         case QuestionPhase.Answered when Questions.Answer is { } answer:

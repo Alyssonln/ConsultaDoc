@@ -82,7 +82,7 @@ public sealed class PerguntasSugeridasTests : BunitContext, IAsyncLifetime
 
         var pagina = Abrir();
 
-        pagina.WaitForAssertion(() => Assert.Equal(contagem, pagina.Find(".home-stats").TextContent.Trim()));
+        pagina.WaitForAssertion(() => Assert.Equal($"{contagem} · 0 coleções", pagina.Find(".home-stats").TextContent.Trim()));
     }
 
     [Fact]

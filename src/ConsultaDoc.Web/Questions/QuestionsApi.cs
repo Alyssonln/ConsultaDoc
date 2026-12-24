@@ -19,9 +19,9 @@ public sealed class AnswerInterruptedException() : Exception("A resposta foi int
 public sealed class QuestionsApi(HttpClient http)
 {
     /// <summary>Termina com <see cref="AnswerUpdate.Final"/> ou lança uma exceção.</summary>
-    public async IAsyncEnumerable<AnswerUpdate> AskAsync(string question, [EnumeratorCancellation] CancellationToken ct)
+    public async IAsyncEnumerable<AnswerUpdate> AskAsync(string question, ScopeItem scope, [EnumeratorCancellation] CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, "ask") { Content = JsonContent.Create(new { pergunta = question }) };
+        using var request = new HttpRequestMessage(HttpMethod.Post, "ask") { Content = JsonContent.Create(new { pergunta = question, escopo = scope }) };
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
         response.EnsureSuccessStatusCode();
 

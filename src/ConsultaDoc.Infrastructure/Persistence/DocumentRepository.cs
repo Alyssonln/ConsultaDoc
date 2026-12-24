@@ -30,9 +30,22 @@ internal sealed class DocumentRepository(ConsultaDocDbContext db) : IDocumentRep
         }
     }
 
+    public async Task<bool> MoveToCollectionAsync(Guid id, Guid? collectionId, CancellationToken ct)
+    {
+        try
+        {
+            return await db.Documents.Where(d => d.Id == id)
+                .ExecuteUpdateAsync(set => set.SetProperty(d => d.CollectionId, collectionId), ct) > 0;
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation)
+        {
+            return false;
+        }
+    }
+
     public Task SaveAsync(Document document, IReadOnlyList<Chunk> newChunks, CancellationToken ct)
     {
-        db.Documents.Update(document);
+        db.Documents.Update(document).Property(d => d.CollectionId).IsModified = false;
         db.Chunks.AddRange(newChunks);
         return SaveAndDetachAsync(ct);
     }

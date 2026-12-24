@@ -17,11 +17,12 @@ public sealed partial class QuestionAnswerer(
     ILogger<QuestionAnswerer> logger)
 {
     private const int ChunksPerQuestion = 8;
+    private const string NoDocuments = "Não há documentos prontos neste escopo.";
 
     /// <summary>O último evento é sempre <see cref="AnswerEvent.Completed"/> ou <see cref="AnswerEvent.Failed"/>.</summary>
-    public async IAsyncEnumerable<AnswerEvent> AskAsync(string question, [EnumeratorCancellation] CancellationToken ct)
+    public async IAsyncEnumerable<AnswerEvent> AskAsync(string question, Scope scope, [EnumeratorCancellation] CancellationToken ct)
     {
-        await using var events = AnswerAsync(question, ct).GetAsyncEnumerator(ct);
+        await using var events = AnswerAsync(question, scope, ct).GetAsyncEnumerator(ct);
         while (true)
         {
             AnswerEvent next;
@@ -43,11 +44,23 @@ public sealed partial class QuestionAnswerer(
         }
     }
 
-    private async IAsyncEnumerable<AnswerEvent> AnswerAsync(string question, [EnumeratorCancellation] CancellationToken ct)
+    private async IAsyncEnumerable<AnswerEvent> AnswerAsync(string question, Scope scope, [EnumeratorCancellation] CancellationToken ct)
     {
         var start = time.GetTimestamp();
+        if (!await search.HasSearchableDocumentsAsync(scope, ct))
+        {
+            yield return NoDocumentsSince(start);
+            yield break;
+        }
+
         var vector = await embeddings.GenerateVectorAsync(EmbeddingInput.ForQuery(question), cancellationToken: ct);
-        var chunks = await search.FindNearestAsync(vector.ToArray(), ChunksPerQuestion, ct);
+        var chunks = await search.FindNearestAsync(vector.ToArray(), scope, ChunksPerQuestion, ct);
+        if (chunks.Count == 0)
+        {
+            // O escopo mudou depois da conferência. Sem trechos, o LLM responderia por conta própria.
+            yield return NoDocumentsSince(start);
+            yield break;
+        }
 
         var text = new StringBuilder();
         string? model = null;
@@ -79,6 +92,16 @@ public sealed partial class QuestionAnswerer(
             time.GetElapsedTime(start),
             Activity.Current?.TraceId.ToString()));
     }
+
+    private AnswerEvent.Completed NoDocumentsSince(long start) => new(new Answer(
+        AnswerStatus.SemDocumentos,
+        NoDocuments,
+        Citations: [],
+        Model: null,
+        InputTokens: null,
+        OutputTokens: null,
+        time.GetElapsedTime(start),
+        Activity.Current?.TraceId.ToString()));
 
     private static Citation Cite(int number, FoundChunk chunk) =>
         new(number, chunk.DocumentId, chunk.DocumentTitle, chunk.Page, chunk.Text);
